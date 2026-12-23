@@ -1,0 +1,17 @@
+config_version=5
+
+[application]
+
+config/name="VIGIE"
+run/main_scene="res://scenes/vitrine.tscn"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+
+[rendering]
+
+lights_and_shadows/directional_shadow/size=4096
+limits/opengl/max_lights_per_object=32

@@ -1,0 +1,14 @@
+{
+  "ultra": {"nom": "Ultra", "objectif_ips": 30, "rendu": "forward_plus",
+    "sdfgi": true, "ssil": true, "ssao": true, "ssr": true, "volumetrique": true,
+    "halo": true, "ombres": true, "taille_ombres": 4096, "msaa": 1, "exposition": 1.15, "ambiance": 0.9, "gouttes": 12000},
+  "eleve": {"nom": "Élevé", "objectif_ips": 60, "rendu": "forward_plus",
+    "sdfgi": false, "ssil": true, "ssao": true, "ssr": true, "volumetrique": true,
+    "halo": true, "ombres": true, "taille_ombres": 4096, "msaa": 1, "exposition": 1.15, "ambiance": 1.0, "gouttes": 9000},
+  "moyen": {"nom": "Moyen", "objectif_ips": 60, "rendu": "forward_plus",
+    "sdfgi": false, "ssil": false, "ssao": true, "ssr": false, "volumetrique": false,
+    "halo": true, "ombres": true, "taille_ombres": 2048, "msaa": 0, "exposition": 1.2, "ambiance": 1.2, "gouttes": 6000},
+  "bas": {"nom": "Bas", "objectif_ips": 60, "rendu": "gl_compatibility",
+    "sdfgi": false, "ssil": false, "ssao": false, "ssr": false, "volumetrique": false,
+    "halo": false, "ombres": true, "taille_ombres": 1024, "msaa": 0, "exposition": 1.7, "ambiance": 2.6, "gouttes": 3000}
+}
