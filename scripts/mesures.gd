@@ -38,3 +38,18 @@ static func rapport(machine: Dictionary, resultats: Array) -> String:
 			r["ips_moyenne"], r["ips_1pc_bas"], r["objectif_ips"],
 			"oui" if r["ips_moyenne"] >= r["objectif_ips"] else "NON"])
 	return "\n".join(lignes) + "\n"
+
+
+## Rapport court : il doit tenir dans une seule capture d'un téléphone en paysage.
+static func rapport_mobile(appareil: Dictionary, resultats: Array) -> String:
+	var lignes: PackedStringArray = [
+		"Résultats VIGIE : fais une capture d'écran",
+		"%s · %s · %s" % [appareil["modele"], appareil["ecran"], appareil["rendu"]],
+		appareil["carte"],
+	]
+	for r: Dictionary in resultats:
+		lignes.append("%s : %.0f images/s (au plus lent %.0f) · objectif %d %s" % [r["nom"],
+			r["ips_moyenne"], r["ips_1pc_bas"], r["objectif_ips"],
+			"atteint" if r["ips_moyenne"] >= r["objectif_ips"] - 1 else "NON atteint"])
+	lignes.append("L'écran peut plafonner à 60 ou 120 images/s.")
+	return "\n".join(lignes)

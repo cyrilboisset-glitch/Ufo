@@ -16,6 +16,16 @@ Touches 1 à 3 : Ultra, Élevé, Moyen. Glisser : tourner. Molette : zoom. F12 :
 
 Niveau Bas : ajoute `--rendering-method gl_compatibility`.
 
+## Sur smartphone et tablette
+
+**Android** : installe `vigie.apk` (fourni à part, il n'est pas dans le dépôt). Android demande
+d'autoriser l'installation d'une application inconnue. Téléphone ou tablette 64 bits.
+
+Un doigt : tourner. Deux doigts : zoomer. Boutons : Beau, Équilibré, Léger.
+**Mesurer** dure environ 30 secondes, puis affiche un tableau : fais-en une capture d'écran.
+
+**Web (iPhone, iPad)** : la version se construit, mais n'est hébergée nulle part pour l'instant.
+
 ## Tests
 
     godot --headless --path . -s tests/test_phase0.gd

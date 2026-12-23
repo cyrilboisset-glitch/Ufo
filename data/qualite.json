@@ -10,5 +10,17 @@
     "halo": true, "ombres": true, "taille_ombres": 2048, "msaa": 0, "exposition": 1.2, "ambiance": 1.2, "gouttes": 6000},
   "bas": {"nom": "Bas", "objectif_ips": 60, "rendu": "gl_compatibility",
     "sdfgi": false, "ssil": false, "ssao": false, "ssr": false, "volumetrique": false,
-    "halo": false, "ombres": true, "taille_ombres": 1024, "msaa": 0, "exposition": 1.7, "ambiance": 2.6, "gouttes": 3000}
+    "halo": false, "ombres": true, "taille_ombres": 1024, "msaa": 0, "exposition": 1.7, "ambiance": 2.6, "gouttes": 3000},
+  "mobile_beau": {"nom": "Beau", "objectif_ips": 30, "rendu": "mobile", "mobile": true,
+    "sdfgi": false, "ssil": false, "ssao": false, "ssr": false, "volumetrique": false,
+    "halo": true, "ombres": true, "taille_ombres": 2048, "msaa": 1, "petit_cote_3d": 1080,
+    "exposition": 1.25, "ambiance": 1.4, "exposition_compat": 1.7, "ambiance_compat": 2.6, "gouttes": 4000},
+  "mobile_equilibre": {"nom": "Équilibré", "objectif_ips": 30, "rendu": "mobile", "mobile": true,
+    "sdfgi": false, "ssil": false, "ssao": false, "ssr": false, "volumetrique": false,
+    "halo": true, "ombres": true, "taille_ombres": 1024, "msaa": 0, "petit_cote_3d": 720,
+    "exposition": 1.25, "ambiance": 1.4, "exposition_compat": 1.7, "ambiance_compat": 2.6, "gouttes": 2500},
+  "mobile_leger": {"nom": "Léger", "objectif_ips": 60, "rendu": "mobile", "mobile": true,
+    "sdfgi": false, "ssil": false, "ssao": false, "ssr": false, "volumetrique": false,
+    "halo": false, "ombres": false, "taille_ombres": 1024, "msaa": 0, "petit_cote_3d": 540,
+    "exposition": 1.25, "ambiance": 1.4, "exposition_compat": 1.7, "ambiance_compat": 2.6, "gouttes": 1200}
 }

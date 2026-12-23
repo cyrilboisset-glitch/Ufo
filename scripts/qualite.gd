@@ -2,7 +2,8 @@
 extends RefCounted
 
 const CHEMIN := "res://data/qualite.json"
-const ORDRE: Array[String] = ["ultra", "eleve", "moyen", "bas"]
+const ORDRE: Array[String] = ["ultra", "eleve", "moyen", "bas",
+	"mobile_beau", "mobile_equilibre", "mobile_leger"]
 
 
 static func charger() -> Dictionary:
@@ -11,13 +12,24 @@ static func charger() -> Dictionary:
 	return donnees
 
 
-## Niveaux mesurables avec le moteur de rendu en cours.
-static func compatibles(tous: Dictionary, rendu: String) -> Array[String]:
+## PC : les niveaux du moteur de rendu lancé.
+## Mobile et web : les niveaux mobiles, quel que soit le moteur de rendu.
+static func compatibles(tous: Dictionary, rendu: String, mobile: bool = false) -> Array[String]:
 	var liste: Array[String] = []
 	for cle: String in ORDRE:
-		if tous.has(cle) and tous[cle]["rendu"] == rendu:
+		if not tous.has(cle) or tous[cle].get("mobile", false) != mobile:
+			continue
+		if mobile or tous[cle]["rendu"] == rendu:
 			liste.append(cle)
 	return liste
+
+
+## Part de la résolution de l'écran utilisée pour la 3D (l'interface reste nette).
+static func echelle_3d(niveau: Dictionary, ecran: Vector2i) -> float:
+	var cible: float = niveau.get("petit_cote_3d", 0)
+	if cible <= 0:
+		return 1.0
+	return clampf(cible / maxi(1, mini(ecran.x, ecran.y)), 0.25, 1.0)
 
 
 static func appliquer(niveau: Dictionary, env: Environment, soleil: DirectionalLight3D,
@@ -30,8 +42,11 @@ static func appliquer(niveau: Dictionary, env: Environment, soleil: DirectionalL
 	# Brouillard simple quand le volumétrique est coupé.
 	env.fog_enabled = not niveau["volumetrique"]
 	env.glow_enabled = niveau["halo"]
-	env.tonemap_exposure = niveau["exposition"]
-	env.ambient_light_energy = niveau["ambiance"]
+	# Le mode Compatibilité est plus sombre : ses propres valeurs si elles existent.
+	var suffixe := "_compat" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else ""
+	env.tonemap_exposure = niveau.get("exposition" + suffixe, niveau["exposition"])
+	env.ambient_light_energy = niveau.get("ambiance" + suffixe, niveau["ambiance"])
+	vue.scaling_3d_scale = echelle_3d(niveau, DisplayServer.window_get_size())
 	soleil.shadow_enabled = niveau["ombres"]
 	for lampe: Light3D in lampes:
 		lampe.shadow_enabled = niveau["ombres"] and niveau["rendu"] == "forward_plus"

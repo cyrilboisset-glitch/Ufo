@@ -4,6 +4,7 @@ extends Node3D
 const Materiaux := preload("res://scripts/vitrine/materiaux.gd")
 const Qualite := preload("res://scripts/qualite.gd")
 const Diagnostic := preload("res://scripts/diagnostic.gd")
+const InterfaceTactile := preload("res://scripts/interface_tactile.gd")
 
 const CIBLE := Vector3(0, 1.6, 0)
 const AMBRE := Color(1.0, 0.62, 0.25)
@@ -12,6 +13,9 @@ const VIOLET := Color(0.62, 0.2, 1.0)
 
 var niveaux: Dictionary = Qualite.charger()
 var niveau_actif := ""
+## Smartphone, tablette et navigateur : boutons à l'écran et commandes au doigt.
+var tactile: bool = OS.has_feature("web") or OS.has_feature("mobile") \
+		or "--tactile" in OS.get_cmdline_user_args()
 
 var _env := Environment.new()
 var _soleil := DirectionalLight3D.new()
@@ -26,10 +30,14 @@ var _temps := 0.0
 var _peau_alien: StandardMaterial3D
 var _halo_alien := OmniLight3D.new()
 var _hasard := RandomNumberGenerator.new()
+var _doigts := {}
 
 
 func _ready() -> void:
 	_hasard.seed = 2041
+	if tactile:
+		Materiaux.taille = 512
+		Materiaux.partage = true
 	_creer_ambiance()
 	_creer_sol()
 	_creer_village()
@@ -39,16 +47,37 @@ func _ready() -> void:
 	_creer_alien(Vector3(-2.6, 0, 0.6))
 	_creer_pluie()
 	add_child(_camera)
-	_camera.fov = 55
 	_placer_camera()
-	_creer_interface()
+	get_window().size_changed.connect(_adapter_ecran)
 	var rendu: String = RenderingServer.get_current_rendering_method()
-	choisir_niveau(Qualite.compatibles(niveaux, rendu)[0])
+	var disponibles := Qualite.compatibles(niveaux, rendu, tactile)
+	choisir_niveau("mobile_equilibre" if tactile else disponibles[0])
+	_adapter_ecran()
+	if tactile:
+		var interface := InterfaceTactile.new()
+		interface.vitrine = self
+		add_child(interface)
+		return
+	_creer_interface()
 	if "--diagnostic" in OS.get_cmdline_user_args():
 		_aide.visible = false
 		var diagnostic := Diagnostic.new()
 		diagnostic.vitrine = self
 		add_child(diagnostic)
+		diagnostic.executer_pc.call_deferred()
+
+
+func _exit_tree() -> void:
+	Materiaux.vider()
+
+
+## Portrait ou paysage : la largeur du village doit rester visible.
+func _adapter_ecran() -> void:
+	var ecran := DisplayServer.window_get_size()
+	var portrait := ecran.x < ecran.y
+	_camera.keep_aspect = Camera3D.KEEP_WIDTH if portrait else Camera3D.KEEP_HEIGHT
+	_camera.fov = 60 if portrait else 55
+	get_viewport().scaling_3d_scale = Qualite.echelle_3d(niveaux[niveau_actif], ecran)
 
 
 func choisir_niveau(cle: String) -> void:
@@ -67,29 +96,59 @@ func _process(delta: float) -> void:
 	var pulsation := 0.5 + 0.5 * sin(_temps * 2.4)
 	_peau_alien.emission_energy_multiplier = 0.6 + 2.2 * pulsation
 	_halo_alien.light_energy = 1.0 + 2.0 * pulsation
-	_aide.text = "%s — %d images/s\n1 à 4 : qualité · glisser : tourner · molette : zoom · F12 : capture" % [
-		niveaux[niveau_actif]["nom"], Engine.get_frames_per_second()]
+	if not tactile:
+		_aide.text = "%s — %d images/s\n1 à 4 : qualité · glisser : tourner · molette : zoom · F12 : capture" % [
+			niveaux[niveau_actif]["nom"], Engine.get_frames_per_second()]
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		_angle -= event.relative.x * 0.006
-		_hauteur = clampf(_hauteur + event.relative.y * 0.004, 0.08, 1.3)
-		_placer_camera()
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_doigts[event.index] = event.position
+		else:
+			_doigts.erase(event.index)
+	elif event is InputEventScreenDrag:
+		var avant := _ecart_doigts()
+		_doigts[event.index] = event.position
+		if _doigts.size() == 1:
+			_tourner(event.relative)
+		elif _doigts.size() == 2 and avant > 0.0:
+			_zoomer(avant / maxf(1.0, _ecart_doigts()))
+	elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return # Souris simulée par le doigt : déjà traité ci-dessus.
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_tourner(event.relative)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_distance = maxf(6.0, _distance - 1.5)
+			_zoomer(0.93)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_distance = minf(40.0, _distance + 1.5)
-		_placer_camera()
-	elif event is InputEventKey and event.pressed and not event.echo:
+			_zoomer(1.07)
+	elif event is InputEventKey and event.pressed and not event.echo and not tactile:
 		var rang: int = event.keycode - KEY_1
 		if rang >= 0 and rang < Qualite.ORDRE.size():
 			var cle := Qualite.ORDRE[rang]
-			if niveaux[cle]["rendu"] == RenderingServer.get_current_rendering_method():
+			if cle in Qualite.compatibles(niveaux, RenderingServer.get_current_rendering_method()):
 				choisir_niveau(cle)
 		elif event.keycode == KEY_F12:
 			get_viewport().get_texture().get_image().save_png("user://capture_%d.png" % Time.get_ticks_msec())
+
+
+func _ecart_doigts() -> float:
+	if _doigts.size() != 2:
+		return 0.0
+	var positions := _doigts.values()
+	return (positions[0] as Vector2).distance_to(positions[1])
+
+
+func _tourner(deplacement: Vector2) -> void:
+	_angle -= deplacement.x * 0.006
+	_hauteur = clampf(_hauteur + deplacement.y * 0.004, 0.08, 1.3)
+	_placer_camera()
+
+
+func _zoomer(facteur: float) -> void:
+	_distance = clampf(_distance * facteur, 6.0, 40.0)
+	_placer_camera()
 
 
 func _placer_camera() -> void:
