@@ -1,13 +1,108 @@
 {
-  "joueur": {
-    "faucon":   {"nom": "Faucon",   "vitesse": 2200, "entretien": 300, "role": "intercepteur", "pv": 100, "armes": 2, "degats": 14, "portee": 30, "achat": 1200},
-    "gerfaut":  {"nom": "Gerfaut",  "vitesse": 4000, "entretien": 400, "role": "intercepteur", "pv": 220, "armes": 2, "degats": 24, "portee": 45},
-    "albatros": {"nom": "Albatros", "vitesse": 900,  "entretien": 200, "role": "transport",    "pv": 120, "places": 10, "achat": 900}
+ "joueur": {
+  "faucon": {
+   "nom": "Faucon",
+   "vitesse": 2200,
+   "entretien": 300,
+   "role": "intercepteur",
+   "pv": 100,
+   "armes": 2,
+   "degats": 14,
+   "portee": 30,
+   "achat": 1200
   },
-  "ovnis": {
-    "eclat":      {"nom": "Éclat",      "vitesse": 1800, "pv": 60,  "degats": 10, "portee": 20, "butin": {"alliages": [3, 6]}, "equipage": 4},
-    "rodeur":     {"nom": "Rôdeur",     "vitesse": 2100, "pv": 110, "degats": 16, "portee": 24, "butin": {"alliages": [6, 10], "coeurs": [0, 1]}, "equipage": 6},
-    "porteur":    {"nom": "Porteur",    "vitesse": 3400, "pv": 160, "degats": 20, "portee": 28, "butin": {"alliages": [8, 14], "cristaux": [1, 3]}, "equipage": 8},
-    "cathedrale": {"nom": "Cathédrale", "vitesse": 1500, "pv": 420, "degats": 32, "portee": 40, "butin": {"alliages": [20, 30], "cristaux": [2, 4], "coeurs": [1, 2]}, "equipage": 11}
+  "gerfaut": {
+   "nom": "Gerfaut",
+   "vitesse": 4000,
+   "entretien": 400,
+   "role": "intercepteur",
+   "pv": 220,
+   "armes": 2,
+   "degats": 24,
+   "portee": 45
+  },
+  "albatros": {
+   "nom": "Albatros",
+   "vitesse": 900,
+   "entretien": 200,
+   "role": "transport",
+   "pv": 120,
+   "places": 10,
+   "achat": 900
   }
+ },
+ "ovnis": {
+  "eclat": {
+   "nom": "Éclat",
+   "vitesse": 1800,
+   "pv": 60,
+   "degats": 10,
+   "portee": 22,
+   "butin": {
+    "alliages": [
+     3,
+     6
+    ]
+   },
+   "equipage": 4
+  },
+  "rodeur": {
+   "nom": "Rôdeur",
+   "vitesse": 2100,
+   "pv": 110,
+   "degats": 16,
+   "portee": 30,
+   "butin": {
+    "alliages": [
+     6,
+     10
+    ],
+    "coeurs": [
+     0,
+     1
+    ]
+   },
+   "equipage": 6
+  },
+  "porteur": {
+   "nom": "Porteur",
+   "vitesse": 3400,
+   "pv": 160,
+   "degats": 20,
+   "portee": 34,
+   "butin": {
+    "alliages": [
+     8,
+     14
+    ],
+    "cristaux": [
+     1,
+     3
+    ]
+   },
+   "equipage": 8
+  },
+  "cathedrale": {
+   "nom": "Cathédrale",
+   "vitesse": 1500,
+   "pv": 420,
+   "degats": 32,
+   "portee": 45,
+   "butin": {
+    "alliages": [
+     20,
+     30
+    ],
+    "cristaux": [
+     2,
+     4
+    ],
+    "coeurs": [
+     1,
+     2
+    ]
+   },
+   "equipage": 11
+  }
+ }
 }

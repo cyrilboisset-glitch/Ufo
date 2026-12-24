@@ -44,6 +44,7 @@ func creer(cfg: Dictionary) -> void:
 		"transport": plan["transport"], "sortie": plan["sortie"], "objectifs": plan["objectifs"],
 		"vus": {}, "faux": [], "fini": false, "resultat": "", "civils_total": 0,
 		"tues": {}, "captures": [], "pv_aliens": cfg.get("pv_aliens", 1.0), "rng": 0,
+		"especes": aliens_.duplicate(), "degats_aliens": cfg.get("degats_aliens", 1.0),
 	}
 	var departs: Array = plan["transport"]
 	for i in mini(soldats_.size(), departs.size()):
@@ -217,7 +218,8 @@ func modes_de(u: Dictionary) -> Array:
 
 func cout_tir(u: Dictionary, mode: String) -> int:
 	if mode == "melee":
-		return Formules.cout_pa(u["pa_max"], 0.3)
+		# Deux coups au plus sur place, un seul après une charge.
+		return Formules.cout_pa(u["pa_max"], 0.45)
 	return Formules.cout_pa(u["pa_max"], Donnees.lire("armes")["modes"][mode]["pa"])
 
 
@@ -318,6 +320,13 @@ func maj_vision() -> void:
 		return true)
 
 
+func _vu_par_soldats(p: Vector3i) -> bool:
+	for s: Dictionary in unites_de(SOLDAT):
+		if voit(s, p):
+			return true
+	return false
+
+
 ## Un bruit renseigne ceux du camp adverse qui sont assez près.
 func bruit(p: Vector3i, rayon: float, camp: int) -> void:
 	if camp == SOLDAT:
@@ -376,7 +385,8 @@ func deplacer(id: int, destination: Vector3i) -> bool:
 		bouge = true
 		if u["porte"] >= 0:
 			unite(u["porte"])["p"] = etape
-		_evt("pas", {"id": id, "de": de, "vers": etape, "accroupi": u["accroupi"]})
+		_evt("pas", {"id": id, "de": de, "vers": etape, "accroupi": u["accroupi"],
+			"vu": u["camp"] != ALIEN or _vu_par_soldats(de) or _vu_par_soldats(etape)})
 		u["usage"]["pa"] = u["usage"].get("pa", 0) + cout
 		bruit(etape, 2.0 if u["accroupi"] else 6.0, u["camp"])
 		_reactions(u)
@@ -480,6 +490,9 @@ func _attaquer(u: Dictionary, p: Vector3i, mode: String) -> bool:
 	var tirs := 1
 	if mode != "melee":
 		tirs = int(Donnees.lire("armes")["modes"][mode]["tirs"])
+	var puissance: float = arme["degats"]
+	if u["camp"] == ALIEN:
+		puissance *= e.get("degats_aliens", 1.0)
 	for i in tirs:
 		if u["camp"] == SOLDAT and not u["tourelle"]:
 			if u["munitions"] <= 0:
@@ -492,15 +505,16 @@ func _attaquer(u: Dictionary, p: Vector3i, mode: String) -> bool:
 			"son": arme.get("son", "tir"), "cible": cible.get("id", -1)})
 		if arme.has("zone"):
 			var impact := p if touche else _devier(p, 2)
-			_exploser(impact, arme["zone"], arme["degats"], u)
+			_exploser(impact, arme["zone"], puissance, u)
 		elif touche:
 			u["usage"]["precision"] = u["usage"].get("precision", 0) + 1
 			if not cible.is_empty():
-				_blesser(cible, arme["degats"] * rng.randf_range(0.75, 1.25), u["p"], u)
+				_blesser(cible, puissance * rng.randf_range(0.75, 1.25), u["p"], u, false,
+					arme.get("perce", false))
 			else:
-				_endommager(p, arme["degats"] * rng.randf_range(0.75, 1.25), u)
+				_endommager(p, puissance * rng.randf_range(0.75, 1.25), u)
 		elif mode != "melee" and not cible.is_empty():
-			_tir_perdu(u, p, arme["degats"])
+			_tir_perdu(u, p, puissance)
 	bruit(u["p"], 4.0 if mode == "melee" else 18.0, u["camp"])
 	return true
 

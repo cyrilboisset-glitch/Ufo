@@ -1,27 +1,227 @@
 {
-  "tresorerie": 5000,
-  "base_depart": {"nom": "Vigie Alpha", "lat": 45.9, "lon": 6.9,
-    "cases": [[3, 2, "puits"], [2, 2, "quartiers"], [4, 2, "quartiers"], [3, 1, "laboratoire"], [3, 3, "atelier"], [2, 3, "entrepot"], [1, 2, "hangar"], [5, 2, "hangar"], [4, 1, "radar"]]},
-  "effectif": {"soldats": 10, "scientifiques": 20, "ingenieurs": 15},
-  "appareils": ["faucon", "albatros"],
-  "recrutement": {"soldats": 40, "scientifiques": 60, "ingenieurs": 50},
-  "salaires": {"soldats": 30, "scientifiques": 30, "ingenieurs": 25},
-  "cout_nouvelle_base": 1000,
-  "bases_max": 6,
-  "stock_depart": {"composite": 0, "electro": 0},
-  "satisfaction": {"depart": 60, "succes": 5, "echec": -10, "ignore": -3, "pacte": 20},
-  "regions": [
-    {"id": "am_nord",    "nom": "Amérique du Nord",     "base": 700, "lat": 44,  "lon": -100},
-    {"id": "am_centre",  "nom": "Amérique centrale",    "base": 150, "lat": 18,  "lon": -90},
-    {"id": "am_sud",     "nom": "Amérique du Sud",      "base": 300, "lat": -15, "lon": -60},
-    {"id": "eu_ouest",   "nom": "Europe de l'Ouest",    "base": 600, "lat": 47,  "lon": 4},
-    {"id": "eu_est",     "nom": "Europe de l'Est",      "base": 300, "lat": 54,  "lon": 37},
-    {"id": "af_nord",    "nom": "Afrique du Nord",      "base": 200, "lat": 27,  "lon": 10},
-    {"id": "af_sud",     "nom": "Afrique subsaharienne","base": 300, "lat": -6,  "lon": 22},
-    {"id": "moyen_orient","nom": "Moyen-Orient",        "base": 350, "lat": 28,  "lon": 47},
-    {"id": "as_centre",  "nom": "Asie centrale",        "base": 150, "lat": 45,  "lon": 70},
-    {"id": "as_est",     "nom": "Asie de l'Est",        "base": 600, "lat": 35,  "lon": 112},
-    {"id": "as_sud",     "nom": "Asie du Sud",          "base": 300, "lat": 20,  "lon": 80},
-    {"id": "oceanie",    "nom": "Océanie",              "base": 250, "lat": -27, "lon": 138}
+ "tresorerie": 5000,
+ "base_depart": {
+  "nom": "Vigie Alpha",
+  "lat": 45.9,
+  "lon": 6.9,
+  "cases": [
+   [
+    3,
+    2,
+    "puits"
+   ],
+   [
+    2,
+    2,
+    "quartiers"
+   ],
+   [
+    4,
+    2,
+    "quartiers"
+   ],
+   [
+    3,
+    1,
+    "laboratoire"
+   ],
+   [
+    3,
+    3,
+    "atelier"
+   ],
+   [
+    2,
+    3,
+    "entrepot"
+   ],
+   [
+    1,
+    2,
+    "hangar"
+   ],
+   [
+    5,
+    2,
+    "hangar"
+   ],
+   [
+    4,
+    1,
+    "radar"
+   ]
   ]
+ },
+ "effectif": {
+  "soldats": 10,
+  "scientifiques": 20,
+  "ingenieurs": 15
+ },
+ "appareils": [
+  "faucon",
+  "albatros"
+ ],
+ "recrutement": {
+  "soldats": 40,
+  "scientifiques": 60,
+  "ingenieurs": 50
+ },
+ "salaires": {
+  "soldats": 30,
+  "scientifiques": 30,
+  "ingenieurs": 25
+ },
+ "cout_nouvelle_base": 1000,
+ "bases_max": 6,
+ "stock_depart": {
+  "composite": 0,
+  "electro": 0
+ },
+ "satisfaction": {
+  "depart": 60,
+  "succes": 5,
+  "echec": -10,
+  "ignore": -3,
+  "pacte": 20
+ },
+ "regions": [
+  {
+   "id": "am_nord",
+   "nom": "Amérique du Nord",
+   "base": 700,
+   "lat": 44,
+   "lon": -100,
+   "biomes": [
+    "ville",
+    "industriel",
+    "foret"
+   ]
+  },
+  {
+   "id": "am_centre",
+   "nom": "Amérique centrale",
+   "base": 150,
+   "lat": 18,
+   "lon": -90,
+   "biomes": [
+    "foret",
+    "ville"
+   ]
+  },
+  {
+   "id": "am_sud",
+   "nom": "Amérique du Sud",
+   "base": 300,
+   "lat": -15,
+   "lon": -60,
+   "biomes": [
+    "foret",
+    "ville"
+   ]
+  },
+  {
+   "id": "eu_ouest",
+   "nom": "Europe de l'Ouest",
+   "base": 600,
+   "lat": 47,
+   "lon": 4,
+   "biomes": [
+    "village",
+    "ville",
+    "foret",
+    "industriel"
+   ]
+  },
+  {
+   "id": "eu_est",
+   "nom": "Europe de l'Est",
+   "base": 300,
+   "lat": 54,
+   "lon": 37,
+   "biomes": [
+    "foret",
+    "village",
+    "industriel"
+   ]
+  },
+  {
+   "id": "af_nord",
+   "nom": "Afrique du Nord",
+   "base": 200,
+   "lat": 27,
+   "lon": 10,
+   "biomes": [
+    "desert",
+    "ville"
+   ]
+  },
+  {
+   "id": "af_sud",
+   "nom": "Afrique subsaharienne",
+   "base": 300,
+   "lat": -6,
+   "lon": 22,
+   "biomes": [
+    "desert",
+    "foret"
+   ]
+  },
+  {
+   "id": "moyen_orient",
+   "nom": "Moyen-Orient",
+   "base": 350,
+   "lat": 28,
+   "lon": 47,
+   "biomes": [
+    "desert",
+    "ville"
+   ]
+  },
+  {
+   "id": "as_centre",
+   "nom": "Asie centrale",
+   "base": 150,
+   "lat": 45,
+   "lon": 70,
+   "biomes": [
+    "desert",
+    "village"
+   ]
+  },
+  {
+   "id": "as_est",
+   "nom": "Asie de l'Est",
+   "base": 600,
+   "lat": 35,
+   "lon": 112,
+   "biomes": [
+    "ville",
+    "industriel",
+    "village"
+   ]
+  },
+  {
+   "id": "as_sud",
+   "nom": "Asie du Sud",
+   "base": 300,
+   "lat": 20,
+   "lon": 80,
+   "biomes": [
+    "ville",
+    "foret"
+   ]
+  },
+  {
+   "id": "oceanie",
+   "nom": "Océanie",
+   "base": 250,
+   "lat": -27,
+   "lon": 138,
+   "biomes": [
+    "desert",
+    "foret",
+    "ville"
+   ]
+  }
+ ]
 }

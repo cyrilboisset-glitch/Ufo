@@ -24,7 +24,38 @@ static func generer(cfg: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 		plan = _base(cfg, rng) if cfg["type"] == "defense" else _assembler(cfg, rng)
 		if _placer(plan, cfg, rng):
 			break
+	_incendies(plan, cfg["type"], rng)
 	return plan
+
+
+## Ville en flammes et épave fumante : quelques foyers loin du transport.
+static func _incendies(plan: Dictionary, type: String, rng: RandomNumberGenerator) -> void:
+	if not type in ["ville", "crash"]:
+		return
+	var carte: Dictionary = plan["carte"]
+	var candidats: Array = []
+	for y in carte["h"]:
+		for x in carte["w"]:
+			var p := Vector3i(x, y, 0)
+			var o := Carte.objet(carte, p)
+			var convient := false
+			if type == "ville":
+				convient = o != 0 and Carte.propriete(o).get("inflammable", false)
+			elif o == 0 and Carte.sol(carte, p) != 0:
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					convient = convient or Carte.objet(carte, p + Vector3i(d.x, d.y, 0)) == Carte.Obj.EPAVE
+			if not convient:
+				continue
+			var loin := true
+			for depart: Vector3i in plan["transport"] + plan["aliens"] + plan["civils"]:
+				loin = loin and Carte.distance(depart, p) > 3.0
+			if loin:
+				candidats.append(p)
+	for i in mini(6 if type == "ville" else 4, candidats.size()):
+		var p: Vector3i = candidats[rng.randi_range(0, candidats.size() - 1)]
+		var k := Carte.index(carte, p)
+		carte["feu"][k] = rng.randi_range(5, 10)
+		carte["fumee"][k] = 2
 
 
 static func _plan_vide(carte: Dictionary) -> Dictionary:

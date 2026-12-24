@@ -4,6 +4,7 @@ shader_type spatial;
 uniform sampler2D bruit_flaques : filter_linear_mipmap, repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grain : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 teinte = vec3(0.20, 0.21, 0.23);
 
 varying vec3 position_monde;
 
@@ -14,7 +15,7 @@ void vertex() {
 void fragment() {
 	vec2 uv = position_monde.xz;
 	float flaque = smoothstep(0.50, 0.58, texture(bruit_flaques, uv * 0.045).r);
-	vec3 base = texture(grain, uv * 0.22).rgb * vec3(0.20, 0.21, 0.23);
+	vec3 base = texture(grain, uv * 0.22).rgb * teinte;
 	ALBEDO = mix(base, base * 0.35, flaque);
 	ROUGHNESS = mix(0.55, 0.03, flaque);
 	METALLIC = 0.0;

@@ -1,31 +1,65 @@
 # VIGIE (nom de code)
 
-Phase 0 : diagnostic de la machine et scène vitrine de nuit sous la pluie.
+Jeu solo en français : stratégie mondiale et combat tactique au tour par tour contre une
+invasion extraterrestre, en 2041. Fait avec Godot 4.8.
 
-## Sur le PC Windows
+## Jouer sur un PC Windows
 
-1. Télécharge le dépôt (bouton **Code → Download ZIP** sur la branche de travail) et décompresse-le.
-2. Double-clique sur `LANCER_DIAGNOSTIC.bat`. La première fois, il télécharge Godot 4.8 (environ 70 Mo).
-3. Attends environ 2 minutes sans toucher à rien. La fenêtre s'ouvre deux fois.
-4. Le dossier `resultats` s'ouvre : envoie `diagnostic.md` et les quatre captures.
+1. Décompresse `VIGIE_Windows.zip` (fourni à part, il n'est pas dans le dépôt).
+2. Double-clique sur `VIGIE.exe`. Windows peut afficher un avertissement, car le programme
+   n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+3. Si le jeu est lent ou ne s'ouvre pas, lance `LANCER_JEU_BAS.bat` (rendu simplifié).
 
-## Regarder la scène
+## Jouer sur Android
 
-Lance `godot\Godot_v4.8-stable_win64.exe --path .` depuis le dossier du projet.
-Touches 1 à 3 : Ultra, Élevé, Moyen. Glisser : tourner. Molette : zoom. F12 : capture.
+Installe `vigie.apk` (fourni à part). Android demande d'autoriser l'installation d'une
+application inconnue. Téléphone ou tablette 64 bits.
 
-Niveau Bas : ajoute `--rendering-method gl_compatibility`.
+## iPhone et iPad
 
-## Sur smartphone et tablette
+La version web se construit et fonctionne dans un navigateur qui imite un iPhone, mais elle
+n'est hébergée nulle part et n'a pas été essayée dans Safari.
 
-**Android** : installe `vigie.apk` (fourni à part, il n'est pas dans le dépôt). Android demande
-d'autoriser l'installation d'une application inconnue. Téléphone ou tablette 64 bits.
+## Comment on joue
 
-Un doigt : tourner. Deux doigts : zoomer. Boutons : Beau, Équilibré, Léger.
-**Mesurer** dure environ 30 secondes, puis affiche un tableau : fais-en une capture d'écran.
+- **Globe** : le temps avance avec ▶, ▶▶ ou ▶▶▶ et s'arrête à chaque incident. Les alertes
+  permettent d'intercepter un vaisseau ou d'envoyer une équipe.
+- **Base** : case « + » pour construire, salle pour la gérer. Les salles doivent se toucher.
+- **Combat** : chaque action est d'abord montrée (chemin, coût en PA, vue, chances), puis
+  confirmée. Garder des PA permet de tirer pendant le tour adverse.
+- **But** : capturer un Chœur puis un Architecte vivants, descendre dans la Fosse et détruire
+  le cœur.
+- **Défaite** : six régions perdues, deux mois de suite dans le rouge ou plus aucune base.
 
-**Web (iPhone, iPad)** : la version se construit, mais n'est hébergée nulle part pour l'instant.
+| Action | Souris et clavier (modifiable) | Écran tactile |
+|---|---|---|
+| Choisir un soldat, une case, une cible | clic gauche | toucher |
+| Confirmer | second clic, Entrée ou bouton | second toucher ou bouton |
+| Déplacer la vue | ZQSD (WASD), glisser | un doigt |
+| Tourner la vue | A et E (Q et E), clic droit glissé, ⟲ ⟳ | deux doigts, ⟲ ⟳ |
+| Zoomer | molette | pincer |
+| Soldat suivant, s'accroupir, recharger | Tab, C, R | boutons |
+| Étage, fin du tour, pause | Page ▲▼, F, Espace | boutons |
+
+## Lancer depuis les sources
+
+    godot --path .
+
+Voir la mise en page d'un téléphone sur ordinateur : `godot --path . ++ --tactile`.
 
 ## Tests
 
     godot --headless --path . -s tests/test_phase0.gd
+    godot --headless --path . -s tests/test_combat.gd
+    godot --headless --path . -s tests/test_campagne.gd
+    # Une campagne entière jouée par le programme (10 à 20 minutes) :
+    godot --headless --path . -s tests/partie_complete.gd -- veteran 2
+    # Essais de l'interface réelle, avec captures (il faut un écran ou xvfb) :
+    godot --path . -s tests/essai_jeu.gd -- --photos=/chemin
+    godot --path . -s tests/essai_strategie.gd -- --photos=/chemin
+    godot --path . -s tests/essai_combats.gd -- --photos=/chemin
+
+## Mesurer les performances du PC
+
+Double-clique sur `LANCER_DIAGNOSTIC.bat` (il télécharge Godot, environ 70 Mo), attends
+environ 2 minutes, puis envoie `resultats/diagnostic.md` et les captures.

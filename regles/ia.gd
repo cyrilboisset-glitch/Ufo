@@ -275,6 +275,9 @@ static func _tirer(c: RefCounted, u: Dictionary) -> bool:
 		var meilleur := 0.0
 		for info: Dictionary in _connus(c, u):
 			var cible: Dictionary = info["u"]
+			# Cible à prendre vivante : on arrête de tirer quand elle est affaiblie.
+			if cible["pv"] <= cible.get("epargner_sous", 0):
+				continue
 			if not c.voit(u, cible["p"]) and not (u["camp"] == SOLDAT and c.e["vus"].has(cible["id"])):
 				continue
 			if not c.peut_viser(u, cible["p"]):

@@ -15,7 +15,7 @@
                  "arme": {"nom": "Crochets", "degats": 25, "coef": 1.0, "portee": 1, "modes": ["melee"], "melee": true, "son": "griffe"},
                  "description": "Il emporte les soldats à terre.", "parade": "L'abattre libère le soldat."},
   "essaim":     {"nom": "Essaim",     "pv": 60,  "avant": 0,  "arriere": 0,  "pa": 56, "precision": 75, "reflexes": 40, "sang_froid": 90, "comportement": "essaim",
-                 "arme": {"nom": "Morsures", "degats": 15, "coef": 1.0, "portee": 1, "modes": ["melee"], "melee": true, "son": "essaim"},
+                 "arme": {"nom": "Morsures", "degats": 12, "perce": true, "coef": 1.0, "portee": 1, "modes": ["melee"], "melee": true, "son": "essaim"},
                  "faiblesse_explosion": 2.0,
                  "description": "Nuée qui masque la vue.", "parade": "Feu et explosifs (dégâts doublés)."},
   "choeur":     {"nom": "Chœur",      "pv": 55,  "avant": 15, "arriere": 15, "pa": 58, "precision": 52, "reflexes": 50, "sang_froid": 75, "comportement": "choeur",

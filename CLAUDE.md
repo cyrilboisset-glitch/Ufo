@@ -4,8 +4,17 @@ Le cahier des charges est dans `PROMPT.md` (export du document du 2026-12-23). L
 Une phase à la fois, puis attendre la validation. Parler en français simple.
 
 ## État
-- Phase 0 : écrite et testée sur Linux avec rendu logiciel. Mesures sur le PC cible **en attente**
-  (`resultats/diagnostic.md` produit par `LANCER_DIAGNOSTIC.bat`).
+- Le 2026-12-23, l'utilisateur a demandé : « Code le jeu en entier ». La règle « une phase à la
+  fois » de `PROMPT.md` est levée.
+- Phases 1 à 7 codées et essayées sur Linux avec rendu logiciel. **Jamais lancé sur Windows, ni
+  sur un vrai téléphone ou une vraie tablette** : images/s, sons et commandes à vérifier.
+- Mesures de la phase 0 sur le PC cible toujours attendues.
+
+## Architecture
+- `data/` : tous les chiffres (armes, aliens, bâtiments, recherches, cartes à modules…).
+- `regles/` : règles sans affichage, hasard à graine, états en dictionnaires sauvegardables.
+- `jeu/` : affichage et interface. `jeu/principal.gd` enchaîne les écrans.
+- `tests/` : règles (`test_*.gd`), campagne jouée par un robot, essais de l'interface réelle.
 
 ## Cibles
 - PC Windows (cahier des charges).
@@ -22,17 +31,25 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Godot 4.8 stable, GDScript typé, Forward+ ; niveau Bas en Compatibilité (second lancement).
 - Niveaux de qualité dans `data/qualite.json`.
 - `preload` plutôt que `class_name` : le projet se lance sans étape d'import préalable.
-- Phase 0 sans ressource externe : formes simples et textures de bruit 1K générées par code.
-  Les vrais modèles (CC0) arrivent en phase 3.
+- Aucune ressource externe : modèles, textures, sons et musiques sont générés par code (les
+  sites de ressources CC0 n'ont pas été utilisés). Seule exception : une police de symboles tirée
+  de DejaVu (`polices/`), car le web et Android n'ont pas ces signes.
+- Personnages : silhouettes articulées animées par code, pas de squelette importé.
+- Équilibrage ajusté par le robot : dégâts des Arrivants × 1,15 à l'acte 2 et × 1,5 à l'acte 3
+  et dans la Fosse ; frapper au contact coûte 45 % des PA ; l'équipement d'un soldat mort est
+  récupéré après une victoire.
+- Scène principale `scenes/jeu.tscn` ; avec `--diagnostic`, elle ouvre la vitrine de la phase 0.
 - Exposition et lumière ambiante réglées par niveau (le mode Compatibilité est plus sombre).
 
 ## Commandes
 - Export (dossier `build/`, ignoré par git ; modèles d'export 4.8 requis) :
   `godot --headless --path . --export-release Web build/web/index.html`
   `godot --headless --path . --export-release Android build/vigie.apk`
+  `godot --headless --path . --export-release Windows build/windows/VIGIE.exe`
+  Le zip Windows contient aussi `outils/windows/LANCER_JEU_BAS.bat` et les licences.
   Android : JDK 17, SDK avec `platform-tools/adb`, `build-tools/36.1.0/apksigner`, les dossiers
   `platforms/android-36` et `cmdline-tools/latest`, clé donnée par les variables
   `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER`, `_PASSWORD`. La clé n'est pas dans le dépôt.
 - Voir l'interface tactile sur PC : ajouter `-- --tactile`.
-- Tests : `godot --headless --path . -s tests/test_phase0.gd`
+- Tests : voir `README.md`.
 - Captures sans écran : `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . ++ --diagnostic --chauffe=2 --duree=2 --sortie=/chemin`

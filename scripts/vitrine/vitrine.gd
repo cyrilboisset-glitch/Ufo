@@ -57,14 +57,33 @@ func _ready() -> void:
 		var interface := InterfaceTactile.new()
 		interface.vitrine = self
 		add_child(interface)
+		if get_tree().root.has_meta("retour_au_jeu"):
+			_bouton_retour()
 		return
 	_creer_interface()
+	if get_tree().root.has_meta("retour_au_jeu"):
+		_bouton_retour()
 	if "--diagnostic" in OS.get_cmdline_user_args():
 		_aide.visible = false
 		var diagnostic := Diagnostic.new()
 		diagnostic.vitrine = self
 		add_child(diagnostic)
 		diagnostic.executer_pc.call_deferred()
+
+
+## Quand la vitrine est ouverte depuis le menu du jeu.
+func _bouton_retour() -> void:
+	var calque := CanvasLayer.new()
+	calque.layer = 3
+	add_child(calque)
+	var b := Button.new()
+	b.text = "Retour au jeu"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(130, 44)
+	b.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	b.pressed.connect(func() -> void:
+		get_tree().change_scene_to_file.call_deferred("res://scenes/jeu.tscn"))
+	calque.add_child(b)
 
 
 func _exit_tree() -> void:

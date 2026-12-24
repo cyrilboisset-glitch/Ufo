@@ -1,10 +1,10 @@
 {
-  "village":  {"nom": "Village alpin",   "sol": 2, "meteo": "neige", "nuit": true,  "brouillard": 0.012, "lumiere": "#8ea8ff", "ciel": "#0b1430", "ambiance": "vent"},
-  "foret":    {"nom": "Forêt",           "sol": 1, "meteo": "pluie", "nuit": null,  "brouillard": 0.03,  "lumiere": "#aebfc8", "ciel": "#26323a", "ambiance": "pluie"},
-  "desert":   {"nom": "Désert",          "sol": 3, "meteo": "sable", "nuit": false, "brouillard": 0.014, "lumiere": "#ffb070", "ciel": "#8a5236", "ambiance": "vent"},
-  "ville":    {"nom": "Ville attaquée",  "sol": 4, "meteo": "",      "nuit": true,  "brouillard": 0.015, "lumiere": "#7c90d8", "ciel": "#151428", "ambiance": "sirene"},
-  "industriel": {"nom": "Zone industrielle", "sol": 9, "meteo": "pluie", "nuit": null, "brouillard": 0.012, "lumiere": "#9fb0ff", "ciel": "#101826", "ambiance": "industrie"},
-  "nid":      {"nom": "Nid",             "sol": 7, "meteo": "",      "nuit": true,  "brouillard": 0.02,  "lumiere": "#5a3a8c", "ciel": "#05030a", "ambiance": "organique"},
-  "fosse":    {"nom": "La Fosse",        "sol": 8, "meteo": "neige", "nuit": true,  "brouillard": 0.022, "lumiere": "#6fd8ff", "ciel": "#040a14", "ambiance": "organique"},
-  "base":     {"nom": "Base",            "sol": 6, "meteo": "",      "nuit": false, "brouillard": 0.0,   "lumiere": "#d8e4ff", "ciel": "#05070b", "ambiance": "industrie"}
+  "village":  {"nom": "Village alpin",   "sol": 2, "meteo": "neige", "nuit": true,  "brouillard": 0.012, "lumiere": "#8ea8ff", "ciel": "#0b1430", "saturation": 0.92, "ambiance": "vent"},
+  "foret":    {"nom": "Forêt",           "sol": 1, "meteo": "pluie", "nuit": null,  "brouillard": 0.03,  "lumiere": "#aebfc8", "ciel": "#26323a", "saturation": 0.85, "ambiance": "pluie"},
+  "desert":   {"nom": "Désert",          "sol": 3, "meteo": "sable", "nuit": false, "brouillard": 0.014, "lumiere": "#ffb070", "ciel": "#8a5236", "saturation": 1.18, "ambiance": "vent"},
+  "ville":    {"nom": "Ville attaquée",  "sol": 4, "meteo": "",      "nuit": true,  "brouillard": 0.015, "lumiere": "#7c90d8", "ciel": "#151428", "saturation": 1.06, "ambiance": "sirene"},
+  "industriel": {"nom": "Zone industrielle", "sol": 9, "meteo": "pluie", "nuit": null, "brouillard": 0.012, "lumiere": "#9fb0ff", "ciel": "#101826", "saturation": 1.12, "ambiance": "industrie"},
+  "nid":      {"nom": "Nid",             "sol": 7, "meteo": "",      "nuit": true,  "brouillard": 0.02,  "lumiere": "#9a78e0", "ciel": "#0c0818", "saturation": 1.18, "ambiance": "organique"},
+  "fosse":    {"nom": "La Fosse",        "sol": 8, "meteo": "neige", "nuit": true,  "brouillard": 0.022, "lumiere": "#6fd8ff", "ciel": "#040a14", "saturation": 1.1, "ambiance": "organique"},
+  "base":     {"nom": "Base",            "sol": 6, "meteo": "",      "nuit": false, "brouillard": 0.0,   "lumiere": "#d8e4ff", "ciel": "#05070b", "saturation": 1.0, "ambiance": "industrie"}
 }
