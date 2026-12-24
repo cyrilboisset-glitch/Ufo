@@ -1,0 +1,5 @@
+{
+  "treillis":  {"nom": "Treillis",  "avant": 0,  "cotes": 0,  "arriere": 0,  "poids": 0},
+  "composite": {"nom": "Composite", "avant": 25, "cotes": 18, "arriere": 12, "poids": 6,  "fabrique": true},
+  "egide":     {"nom": "Égide",     "avant": 45, "cotes": 35, "arriere": 25, "poids": 10, "fabrique": true}
+}

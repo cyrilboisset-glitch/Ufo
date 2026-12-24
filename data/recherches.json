@@ -1,0 +1,18 @@
+{
+  "debris":       {"nom": "Analyse des débris", "cout": 100, "prerequis": [], "condition": {"drapeau": "site_recupere"}, "debloque": "Alliage alien, armes et blindage avancés",
+                   "texte": "Les débris révèlent un alliage qui se répare seul. Nos ingénieurs peuvent le travailler."},
+  "electro":      {"nom": "Armes électromagnétiques", "cout": 300, "prerequis": ["debris"], "debloque": "Fusil électromagnétique",
+                   "texte": "Des rails supraconducteurs tirés de l'alliage propulsent un projectile à une vitesse inédite."},
+  "composite":    {"nom": "Blindage composite", "cout": 250, "prerequis": ["debris"], "debloque": "Armure composite",
+                   "texte": "Couches d'alliage et de céramique : la première protection sérieuse contre le plasma."},
+  "propulsion":   {"nom": "Propulsion", "cout": 500, "prerequis": ["debris"], "condition": {"stock": "coeurs"}, "debloque": "Intercepteur Gerfaut",
+                   "texte": "Un cœur de vaisseau intact nous livre le secret de leur poussée."},
+  "interro_choeur":     {"nom": "Interrogatoire du Chœur", "cout": 400, "prerequis": [], "condition": {"vivant": "choeur"}, "debloque": "Position des nids",
+                   "texte": "Le Chœur ne sait pas mentir : il pense à voix haute. Les nids sont localisés."},
+  "resonance":    {"nom": "Armes à résonance", "cout": 600, "prerequis": ["electro"], "condition": {"stock": "cristaux"}, "debloque": "Lance à résonance",
+                   "texte": "Le cristal, mis en vibration, désagrège les tissus des Arrivants."},
+  "egide":        {"nom": "Armure Égide", "cout": 700, "prerequis": ["composite"], "condition": {"stock": "cristaux"}, "debloque": "Armure Égide",
+                   "texte": "Un champ de cristal renforce la plaque : l'Égide."},
+  "interro_architecte": {"nom": "Interrogatoire de l'Architecte", "cout": 600, "prerequis": [], "condition": {"vivant": "architecte"}, "debloque": "Mission finale : la Fosse",
+                   "texte": "L'Architecte révèle l'accès à la Fosse, sous la glace antarctique, et le cœur qui les anime tous."}
+}

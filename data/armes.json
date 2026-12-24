@@ -1,0 +1,16 @@
+{
+  "modes": {
+    "juge":   {"nom": "Au jugé", "pa": 0.25, "coef": 0.7,  "tirs": 1},
+    "rafale": {"nom": "Rafale",  "pa": 0.35, "coef": 0.6,  "tirs": 3},
+    "vise":   {"nom": "Visé",    "pa": 0.55, "coef": 1.15, "tirs": 1}
+  },
+  "armes": {
+    "pistolet":     {"nom": "Pistolet",           "degats": 20, "coef": 0.9,  "portee": 8,  "chargeur": 12, "poids": 2,  "modes": ["juge", "rafale", "vise"], "son": "tir_leger"},
+    "fusil":        {"nom": "Fusil d'assaut",     "degats": 30, "coef": 1.0,  "portee": 15, "chargeur": 30, "poids": 7,  "modes": ["juge", "rafale", "vise"], "son": "tir"},
+    "precision":    {"nom": "Fusil de précision", "degats": 55, "coef": 1.2,  "portee": 30, "chargeur": 8,  "poids": 9,  "modes": ["juge", "vise"], "son": "tir_lourd"},
+    "mitrailleuse": {"nom": "Mitrailleuse",       "degats": 30, "coef": 0.8,  "portee": 15, "chargeur": 60, "poids": 14, "modes": ["juge", "rafale", "vise"], "son": "tir"},
+    "roquettes":    {"nom": "Lance-roquettes",    "degats": 80, "coef": 1.0,  "portee": 20, "chargeur": 1,  "poids": 13, "modes": ["juge", "vise"], "zone": 2, "son": "tir_lourd"},
+    "electro":      {"nom": "Fusil électromagnétique", "degats": 50, "coef": 1.05, "portee": 18, "chargeur": 24, "poids": 8, "modes": ["juge", "rafale", "vise"], "son": "electro", "fabrique": true},
+    "resonance":    {"nom": "Lance à résonance",  "degats": 80, "coef": 1.1,  "portee": 20, "chargeur": 20, "poids": 10, "modes": ["juge", "rafale", "vise"], "son": "resonance", "fabrique": true}
+  }
+}

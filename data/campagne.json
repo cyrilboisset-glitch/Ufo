@@ -1,0 +1,22 @@
+{
+  "difficultes": {
+    "recrue":     {"nom": "Recrue",    "pv": 0.8,  "financement": 1.2},
+    "veteran":    {"nom": "Vétéran",   "pv": 1.0,  "financement": 1.0},
+    "cauchemar":  {"nom": "Cauchemar", "pv": 1.25, "financement": 0.85}
+  },
+  "actes": [
+    {"nom": "Signaux",   "debut_mois": 1, "ovnis_par_mois": 5,
+     "ovnis": {"eclat": 1.0},
+     "especes": {"sondeur": 1, "arpenteur": 3},
+     "intentions": {"reconnaissance": 45, "atterrissage": 55}},
+    {"nom": "Invasion",  "debut_mois": 4, "ovnis_par_mois": 6,
+     "ovnis": {"eclat": 3, "rodeur": 5, "porteur": 2},
+     "especes": {"sondeur": 1, "arpenteur": 4, "carapace": 2, "echo": 1, "ravisseur": 1, "essaim": 1},
+     "intentions": {"reconnaissance": 20, "atterrissage": 35, "attaque_ville": 30, "nid": 10, "attaque_base": 5}},
+    {"nom": "La Fosse",  "debut_mois": 9, "ovnis_par_mois": 7,
+     "ovnis": {"rodeur": 3, "porteur": 3, "cathedrale": 3},
+     "especes": {"arpenteur": 3, "carapace": 2, "echo": 1, "ravisseur": 1, "essaim": 1, "choeur": 2, "architecte": 1},
+     "intentions": {"reconnaissance": 15, "atterrissage": 40, "attaque_ville": 25, "nid": 12, "attaque_base": 8}}
+  ],
+  "garanties": {"cathedrale": ["choeur", "architecte"], "nid_acte3": ["choeur", "architecte"]}
+}

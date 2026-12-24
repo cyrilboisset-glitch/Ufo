@@ -1,0 +1,16 @@
+{
+  "caracteristiques": {
+    "pa":         {"nom": "Points d'action", "min": 50, "max": 70, "plafond": 90},
+    "pv":         {"nom": "Points de vie",   "min": 30, "max": 45, "plafond": 65},
+    "precision":  {"nom": "Précision",       "min": 40, "max": 70, "plafond": 95},
+    "reflexes":   {"nom": "Réflexes",        "min": 30, "max": 60, "plafond": 90},
+    "sang_froid": {"nom": "Sang-froid",      "min": 30, "max": 60, "plafond": 90},
+    "force":      {"nom": "Force",           "min": 20, "max": 40, "plafond": 60}
+  },
+  "grades": [
+    {"nom": "Recrue", "xp": 0}, {"nom": "Caporal", "xp": 3}, {"nom": "Sergent", "xp": 7},
+    {"nom": "Lieutenant", "xp": 13}, {"nom": "Capitaine", "xp": 21}, {"nom": "Commandant", "xp": 32}
+  ],
+  "prenoms": ["Aïcha", "Alexis", "Amara", "Anouk", "Bastien", "Camille", "Chen", "Dalia", "Diego", "Elena", "Émile", "Farah", "Gaël", "Hana", "Hugo", "Ilyes", "Inès", "Jonas", "Kofi", "Lana", "Léonie", "Malik", "Mateo", "Maya", "Nadia", "Nils", "Noor", "Olga", "Pablo", "Priya", "Raphaël", "Rin", "Sacha", "Salomé", "Tariq", "Théo", "Victor", "Yara", "Yuki", "Zoé"],
+  "noms": ["Abadie", "Berger", "Bianchi", "Cadet", "Da Silva", "Delmas", "Diallo", "Dubois", "Eriksen", "Fabre", "Garnier", "Haddad", "Ivanova", "Jacquet", "Kowalski", "Lacroix", "Lemoine", "Mbeki", "Meunier", "Moreau", "Nakamura", "Navarro", "Okafor", "Perrin", "Petrov", "Rahman", "Renard", "Roche", "Rousseau", "Sato", "Schmitt", "Sorel", "Tanguy", "Traoré", "Vasquez", "Verdier", "Wang", "Weber", "Yilmaz", "Zanetti"]
+}

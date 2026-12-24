@@ -1,0 +1,9 @@
+{
+  "grenade":   {"nom": "Grenade",            "poids": 2, "charges": 1, "degats": 45, "rayon": 2, "pa": 0.25, "cible": "case", "description": "45 dégâts, rayon de 2 cases. Détruit les murs fragiles."},
+  "fumigene":  {"nom": "Fumigène",           "poids": 1, "charges": 1, "rayon": 2, "duree": 3, "pa": 0.25, "cible": "case", "description": "Nuage qui bloque la vue pendant 3 tours."},
+  "fusee":     {"nom": "Fusée éclairante",   "poids": 1, "charges": 1, "rayon": 6, "duree": 4, "pa": 0.25, "cible": "case", "description": "Éclaire une zone la nuit et dissipe les faux contacts."},
+  "trousse":   {"nom": "Trousse de soins",   "poids": 3, "charges": 3, "soin": 20, "cible": "allie", "description": "Rend 20 PV, arrête le saignement, relève un blessé. 3 usages."},
+  "detecteur": {"nom": "Détecteur de mouvement", "poids": 2, "charges": 99, "rayon": 12, "pa": 0.2, "cible": "soi", "description": "Signale les créatures proches, même à travers les murs."},
+  "matraque":  {"nom": "Matraque paralysante",   "poids": 3, "charges": 99, "paralysie": 40, "degats": 4, "pa": 0.25, "cible": "ennemi", "description": "Au contact. Cumule la paralysie pour capturer vivant."},
+  "breche":    {"nom": "Explosif de brèche",     "poids": 3, "charges": 1, "degats": 60, "rayon": 1, "pa": 0.25, "cible": "mur", "description": "Ouvre un mur adjacent, même renforcé."}
+}

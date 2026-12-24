@@ -1,0 +1,23 @@
+[
+  {"nom": "",             "passe": true,  "vue": true,  "couvert": 0, "pv": 0,   "destructible": false},
+  {"nom": "Mur",          "passe": false, "vue": false, "couvert": 2, "pv": 55,  "destructible": true},
+  {"nom": "Mur renforcé", "passe": false, "vue": false, "couvert": 2, "pv": 0,   "destructible": false},
+  {"nom": "Fenêtre",      "passe": false, "vue": true,  "couvert": 1, "pv": 10,  "destructible": true},
+  {"nom": "Porte fermée", "passe": false, "vue": false, "couvert": 2, "pv": 35,  "destructible": true, "inflammable": true},
+  {"nom": "Porte ouverte","passe": true,  "vue": true,  "couvert": 0, "pv": 35,  "destructible": true, "inflammable": true},
+  {"nom": "Caisse",       "passe": false, "vue": true,  "couvert": 1, "pv": 30,  "destructible": true, "inflammable": true},
+  {"nom": "Gros obstacle","passe": false, "vue": false, "couvert": 2, "pv": 70,  "destructible": true},
+  {"nom": "Arbre",        "passe": false, "vue": false, "couvert": 2, "pv": 80,  "destructible": true, "inflammable": true},
+  {"nom": "Rocher",       "passe": false, "vue": true,  "couvert": 1, "pv": 90,  "destructible": true},
+  {"nom": "Clôture",      "passe": false, "vue": true,  "couvert": 1, "pv": 15,  "destructible": true, "inflammable": true},
+  {"nom": "Cuve explosive","passe": false,"vue": false, "couvert": 2, "pv": 12,  "destructible": true, "explosif": true},
+  {"nom": "Lampadaire",   "passe": false, "vue": true,  "couvert": 0, "pv": 20,  "destructible": true, "lumiere": 5},
+  {"nom": "Escalier",     "passe": true,  "vue": true,  "couvert": 0, "pv": 0,   "destructible": false},
+  {"nom": "Noyau du nid", "passe": false, "vue": false, "couvert": 2, "pv": 220, "destructible": true, "lumiere": 4, "objectif": true},
+  {"nom": "Cœur de la Fosse","passe": false,"vue": false,"couvert": 2,"pv": 450, "destructible": true, "lumiere": 8, "objectif": true},
+  {"nom": "Coque de vaisseau","passe": false,"vue": false,"couvert": 2,"pv": 130,"destructible": true},
+  {"nom": "Épave",        "passe": false, "vue": true,  "couvert": 1, "pv": 40,  "destructible": true},
+  {"nom": "Console",      "passe": false, "vue": true,  "couvert": 1, "pv": 25,  "destructible": true, "lumiere": 3},
+  {"nom": "Excroissance", "passe": false, "vue": false, "couvert": 2, "pv": 35,  "destructible": true, "inflammable": true, "lumiere": 2},
+  {"nom": "Bloc de glace","passe": false, "vue": false, "couvert": 2, "pv": 60,  "destructible": true}
+]

@@ -1,0 +1,7 @@
+{
+  "electro":   {"nom": "Fusil électromagnétique", "type": "arme",     "heures": 400,  "cout": 60,   "materiaux": {"alliages": 4},                 "recherche": "electro"},
+  "composite": {"nom": "Armure composite",        "type": "armure",   "heures": 300,  "cout": 40,   "materiaux": {"alliages": 6},                 "recherche": "composite"},
+  "resonance": {"nom": "Lance à résonance",       "type": "arme",     "heures": 700,  "cout": 150,  "materiaux": {"alliages": 4, "cristaux": 1},  "recherche": "resonance"},
+  "egide":     {"nom": "Armure Égide",            "type": "armure",   "heures": 900,  "cout": 180,  "materiaux": {"alliages": 10, "cristaux": 2}, "recherche": "egide"},
+  "gerfaut":   {"nom": "Intercepteur Gerfaut",    "type": "appareil", "heures": 9000, "cout": 1500, "materiaux": {"alliages": 40, "coeurs": 1},   "recherche": "propulsion"}
+}

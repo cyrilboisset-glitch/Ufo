@@ -1,0 +1,11 @@
+{
+  "puits":       {"nom": "Puits d'accès", "cout": 0,   "jours": 0,  "entretien": 10, "effet": "Entrée obligatoire", "unique": true},
+  "quartiers":   {"nom": "Quartiers",     "cout": 300, "jours": 12, "entretien": 15, "effet": "30 personnes", "personnel": 30},
+  "laboratoire": {"nom": "Laboratoire",   "cout": 750, "jours": 25, "entretien": 35, "effet": "25 scientifiques", "scientifiques": 25},
+  "atelier":     {"nom": "Atelier",       "cout": 800, "jours": 30, "entretien": 40, "effet": "25 ingénieurs", "ingenieurs": 25},
+  "entrepot":    {"nom": "Entrepôt",      "cout": 200, "jours": 10, "entretien": 5,  "effet": "50 unités", "stock": 50},
+  "hangar":      {"nom": "Hangar",        "cout": 500, "jours": 25, "entretien": 30, "effet": "1 appareil", "appareils": 1},
+  "radar":       {"nom": "Radar",         "cout": 400, "jours": 15, "entretien": 15, "effet": "Portée 2 000 km", "portee_radar": 2000},
+  "confinement": {"nom": "Confinement",   "cout": 600, "jours": 20, "entretien": 25, "effet": "6 spécimens", "specimens": 6},
+  "tourelle":    {"nom": "Tourelle",      "cout": 450, "jours": 18, "entretien": 10, "effet": "Tire sur l'assaillant", "tourelle": true}
+}
