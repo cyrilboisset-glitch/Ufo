@@ -1,0 +1,204 @@
+## Bibliothèque des matières : textures de textures/ et matériaux nommés.
+## Les modèles de modeles/ désignent leurs matières par ces noms.
+extends RefCounted
+
+const Qualite := preload("res://scripts/qualite.gd")
+
+## Couches du sol, dans l'ordre du tableau de textures. Le type de sol t de la
+## carte utilise la couche t - 1 ; les suivantes servent de variantes.
+const SOLS: Array[String] = ["herbe", "neige", "sable", "asphalte", "plancher", "tole",
+	"organique", "glace", "beton", "terre", "roche"]
+## Mètres couverts par une répétition de texture, par couche.
+const ECHELLES: Array[float] = [3.2, 4.0, 4.5, 3.6, 3.0, 3.0, 4.0, 5.0, 3.0, 3.0, 4.0]
+
+## nom : [texture, teinte, mètres par répétition, rugosité, métal, relief]
+const DEFINITIONS := {
+	"bois": ["bois", Color(1, 1, 1), 1.6, 1.0, 0.0, 1.0],
+	"bois_sombre": ["bois", Color(0.55, 0.48, 0.45), 1.6, 1.0, 0.0, 1.0],
+	"rondin": ["bois", Color(0.85, 0.72, 0.62), 1.3, 1.0, 0.0, 1.4],
+	"planches": ["plancher", Color(0.95, 0.9, 0.85), 1.6, 1.0, 0.0, 1.0],
+	"ecorce": ["ecorce", Color(1, 1, 1), 1.2, 1.0, 0.0, 1.5],
+	"roche": ["roche", Color(1, 1, 1), 2.4, 1.0, 0.0, 1.2],
+	"roche_rouge": ["roche", Color(1.35, 0.95, 0.68), 2.4, 1.0, 0.0, 1.2],
+	"gres": ["gres", Color(1, 1, 1), 2.4, 1.0, 0.0, 1.0],
+	"brique": ["brique", Color(1, 1, 1), 2.0, 1.0, 0.0, 1.2],
+	"beton": ["beton", Color(1.05, 1.05, 1.08), 2.5, 1.0, 0.0, 1.0],
+	"acier": ["metal", Color(0.42, 0.50, 0.60), 2.0, 1.0, 1.0, 1.0],
+	"acier_sombre": ["metal", Color(0.22, 0.25, 0.30), 1.6, 0.9, 1.0, 1.0],
+	"blindage": ["blindage", Color(0.40, 0.46, 0.56), 2.2, 1.0, 1.0, 1.0],
+	"coque": ["blindage", Color(0.46, 0.56, 0.68), 1.8, 0.7, 0.7, 1.0],
+	"peint_blanc": ["metal", Color(0.92, 0.93, 0.95), 2.0, 0.85, 0.3, 0.6],
+	"peint_rouge": ["metal", Color(0.72, 0.13, 0.09), 1.8, 0.7, 0.4, 0.6],
+	"peint_bleu": ["metal", Color(0.12, 0.27, 0.55), 1.8, 0.7, 0.4, 0.6],
+	"peint_jaune": ["metal", Color(0.95, 0.66, 0.08), 1.6, 0.8, 0.3, 0.6],
+	"peint_vert": ["metal", Color(0.27, 0.36, 0.24), 1.6, 0.9, 0.3, 0.8],
+	"rouille": ["rouille", Color(1, 1, 1), 1.6, 1.0, 0.6, 1.0],
+	"tole": ["tole", Color(1.1, 1.1, 1.1), 2.0, 1.0, 1.0, 1.0],
+	"caoutchouc": ["tissu", Color(0.05, 0.05, 0.055), 0.8, 0.9, 0.0, 0.4],
+	"tissu": ["tissu", Color(0.45, 0.40, 0.30), 1.0, 1.0, 0.0, 1.0],
+	"tissu_rouge": ["tissu", Color(0.48, 0.10, 0.09), 1.0, 1.0, 0.0, 1.0],
+	"tissu_bleu": ["tissu", Color(0.13, 0.20, 0.36), 1.0, 1.0, 0.0, 1.0],
+	"neige": ["neige", Color(1, 1, 1), 2.0, 1.0, 0.0, 0.6],
+	"glace": ["glace", Color(1, 1, 1), 3.0, 1.0, 0.0, 1.0],
+	"organique": ["organique", Color(1, 1, 1), 2.2, 1.0, 0.0, 1.4],
+	"chair_sombre": ["organique", Color(0.45, 0.4, 0.55), 1.4, 0.8, 0.1, 1.6],
+	"terre": ["terre", Color(1, 1, 1), 2.0, 1.0, 0.0, 1.0],
+}
+
+## nom : [couleur, force de l'émission]
+const LUMINEUX := {
+	"lampe": [Color(1.0, 0.68, 0.32), 4.5],
+	"fenetre_allumee": [Color(1.0, 0.62, 0.26), 1.6],
+	"ecran": [Color(0.25, 0.9, 1.0), 2.2],
+	"neon": [Color(0.75, 0.88, 1.0), 3.0],
+	"voyant_rouge": [Color(1.0, 0.18, 0.12), 3.5],
+	"veine": [Color(0.55, 0.18, 0.95), 1.0],
+	"coeur": [Color(1.0, 0.2, 0.55), 3.0],
+	"cristal": [Color(0.35, 0.8, 1.0), 1.4],
+}
+
+static var petit := false # mobile et web : textures réduites
+static var _textures := {}
+static var _materiaux := {}
+static var _sols: Array = []
+
+
+static func image(nom: String) -> Image:
+	var i := Image.new()
+	i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://textures/%s.img" % nom))
+	if petit:
+		i.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+	return i
+
+
+static func texture(nom: String) -> ImageTexture:
+	if not _textures.has(nom):
+		var i := image(nom)
+		i.generate_mipmaps(nom.ends_with("_n"))
+		_textures[nom] = ImageTexture.create_from_image(i)
+	return _textures[nom]
+
+
+## Tableaux de textures du sol : couleur, relief, rugosité.
+static func sols() -> Array:
+	if _sols.is_empty():
+		for suffixe: String in ["a", "n", "o"]:
+			var images: Array[Image] = []
+			for nom: String in SOLS:
+				var i := image("%s_%s" % [nom, suffixe])
+				i.convert(Image.FORMAT_RGBA8 if suffixe == "a" else Image.FORMAT_RGB8)
+				i.generate_mipmaps(suffixe == "n")
+				images.append(i)
+			var t := Texture2DArray.new()
+			t.create_from_images(images)
+			_sols.append(t)
+	return _sols
+
+
+static func materiau(nom: String) -> Material:
+	if not _materiaux.has(nom):
+		_materiaux[nom] = _creer(nom)
+	return _materiaux[nom]
+
+
+static func connait(nom: String) -> bool:
+	return DEFINITIONS.has(nom) or LUMINEUX.has(nom) or nom in ["vitre", "glacon", "sapin", "feuillage", "palme", "douille",
+		"brin", "brin_sec"]
+
+
+static func _creer(nom: String) -> Material:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	if LUMINEUX.has(nom):
+		var c: Color = LUMINEUX[nom][0]
+		m.albedo_color = c
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = LUMINEUX[nom][1]
+		m.vertex_color_use_as_albedo = false
+		return m
+	match nom:
+		"vitre":
+			m.albedo_color = Color(0.35, 0.48, 0.65, 0.3)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.04
+			m.metallic = 0.7
+			return m
+		"glacon":
+			m.albedo_texture = texture("glace_a")
+			m.albedo_color = Color(0.9, 1.0, 1.1, 0.72)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			m.roughness = 0.05
+			m.metallic = 0.25
+			m.normal_enabled = true
+			m.normal_texture = texture("glace_n")
+			m.uv1_triplanar = true
+			m.uv1_scale = Vector3.ONE / 2.0
+			m.rim_enabled = true
+			m.rim = 0.6
+			m.emission_enabled = true
+			m.emission = Color(0.1, 0.35, 0.55)
+			m.emission_energy_multiplier = 0.25
+			return m
+		"sapin", "feuillage", "palme":
+			var t: String = {"sapin": "branche_sapin", "feuillage": "feuilles", "palme": "palme"}[nom]
+			m.albedo_texture = texture(t + "_a")
+			m.normal_enabled = true
+			m.normal_texture = texture(t + "_n")
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.45
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.roughness = 0.8
+			m.backlight_enabled = true
+			m.backlight = Color(0.15, 0.22, 0.1)
+			return m
+		"brin", "brin_sec":
+			m.albedo_color = Color(0.27, 0.34, 0.14) if nom == "brin" else Color(0.55, 0.45, 0.24)
+			m.roughness = 0.9
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			return m
+		"douille":
+			m.albedo_color = Color(0.85, 0.62, 0.2)
+			m.roughness = 0.3
+			m.metallic = 0.8
+			return m
+	var d: Array = DEFINITIONS.get(nom, DEFINITIONS["beton"])
+	var t: String = d[0]
+	m.albedo_texture = texture(t + "_a")
+	m.albedo_color = d[1]
+	m.normal_enabled = true
+	m.normal_texture = texture(t + "_n")
+	m.normal_scale = d[5]
+	var orm := texture(t + "_o")
+	m.roughness = d[3]
+	m.roughness_texture = orm
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	m.metallic = d[4]
+	if d[4] > 0.0:
+		m.metallic_texture = orm
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	m.ao_enabled = true
+	m.ao_texture = orm
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / float(d[2])
+	return m
+
+
+## Variante d'une matière dont la texture suit l'objet au lieu du monde.
+static func mobile(nom: String) -> Material:
+	var cle := "mobile_" + nom
+	if not _materiaux.has(cle):
+		var m := materiau(nom).duplicate() as StandardMaterial3D
+		if m.uv1_world_triplanar:
+			m.uv1_world_triplanar = false
+		_materiaux[cle] = m
+	return _materiaux[cle]
+
+
+## À appeler quand la scène est détruite.
+static func vider() -> void:
+	_materiaux.clear()
+	_textures.clear()
+	_sols.clear()

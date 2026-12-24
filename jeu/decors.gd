@@ -1,0 +1,357 @@
+## Modèles du décor (modeles/) habillés des matières de jeu/matieres.gd, et
+## dressage du champ de bataille : objets des cases, détails au sol, horizon.
+extends RefCounted
+
+const Matieres := preload("res://jeu/matieres.gd")
+const Carte := preload("res://regles/carte.gd")
+
+const C := 1.5
+const H := 3.0
+
+## biome : [mur, encadrement, porte]
+const STYLES := {
+	"village": ["bois", "encadrement_bois", "porte_bois"],
+	"foret": ["bois", "encadrement_bois", "porte_bois"],
+	"desert": ["gres", "encadrement_pierre", "porte_bois"],
+	"ville": ["brique", "encadrement_pierre", "porte_bois"],
+	"industriel": ["acier", "encadrement_metal", "porte_metal"],
+	"nid": ["organique", "encadrement_metal", "porte_metal"],
+	"fosse": ["glace", "encadrement_metal", "porte_metal"],
+	"base": ["beton", "encadrement_metal", "porte_metal"],
+}
+const CARROSSERIES: Array[String] = ["peint_rouge", "peint_bleu", "peint_blanc", "peint_jaune", "peint_vert"]
+
+static var _maillages := {}
+static var fenetres_eclairees := 0 # lueurs déjà posées sur la carte en cours
+
+
+## Le maillage d'un modèle avec ses matières. `remplacer` change des surfaces.
+static func maillage(nom: String, remplacer: Dictionary = {}) -> Mesh:
+	var cle := nom + str(remplacer)
+	if not _maillages.has(cle):
+		var scene: Node3D = load("res://modeles/%s.scn" % nom).instantiate()
+		var source: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+		var mesh: ArrayMesh = source.mesh.duplicate()
+		for s in mesh.get_surface_count():
+			var surface := mesh.surface_get_name(s)
+			mesh.surface_set_material(s, matiere(remplacer.get(surface, surface)))
+		_maillages[cle] = mesh
+		scene.free()
+	return _maillages[cle]
+
+
+static func matiere(nom: String) -> Material:
+	if Matieres.connait(nom):
+		return Matieres.materiau(nom)
+	# Une surface sans matière connue (« carrosserie ») prend une peinture.
+	return Matieres.materiau("peint_bleu")
+
+
+static func vider() -> void:
+	_maillages.clear()
+
+
+static func poser(parent: Node3D, nom: String, position_: Vector3 = Vector3.ZERO, lacet: float = 0.0,
+		echelle: float = 1.0, remplacer: Dictionary = {}) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = maillage(nom, remplacer)
+	m.position = position_
+	m.rotation.y = lacet
+	m.scale = Vector3.ONE * echelle
+	m.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+	parent.add_child(m)
+	return m
+
+
+# --- Objets des cases ---------------------------------------------------------------
+
+static func _cloison(carte: Dictionary, p: Vector3i) -> bool:
+	return Carte.dans(carte, p) and Carte.objet(carte, p) in [Carte.Obj.MUR, Carte.Obj.MUR_FORT, Carte.Obj.FENETRE,
+		Carte.Obj.PORTE, Carte.Obj.PORTE_OUVERTE, Carte.Obj.COQUE]
+
+
+## Lacet d'une porte, d'une fenêtre ou d'une barrière selon ses voisines.
+static func _axe(carte: Dictionary, p: Vector3i) -> float:
+	if _cloison(carte, p + Vector3i(1, 0, 0)) or _cloison(carte, p + Vector3i(-1, 0, 0)):
+		return 0.0
+	return PI / 2.0
+
+
+## Mur relié à ses voisins : travée droite, ou poteau avec des bras.
+static func _mur(n: Node3D, carte: Dictionary, p: Vector3i, style: String, enneige: bool) -> void:
+	var voisins: Array[Vector2i] = []
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if _cloison(carte, p + Vector3i(d.x, d.y, 0)):
+			voisins.append(d)
+	var haut: float = {"blindage": 2.42, "coque": 2.03}.get(style, 2.24)
+	var neige := enneige and style in ["bois", "brique", "beton", "gres"] \
+		and not _cloison(carte, p + Vector3i(0, 0, 1))
+	var droit := voisins.is_empty() or (voisins.size() == 2 and voisins[0] == -voisins[1])
+	if droit:
+		var lacet := 0.0 if voisins.is_empty() or voisins[0].x != 0 else PI / 2.0
+		poser(n, "travee_" + style, Vector3.ZERO, lacet)
+		if neige:
+			for l: float in [lacet, lacet + PI]:
+				poser(n, "neige_bras", Vector3(0, haut - 0.02, 0), l, 0.92)
+		return
+	poser(n, "poteau_" + style)
+	for d in voisins:
+		poser(n, "bras_" + style, Vector3.ZERO, atan2(-d.y, d.x))
+		if neige:
+			poser(n, "neige_bras", Vector3(0, haut - 0.02, 0), atan2(-d.y, d.x), 0.92)
+	if neige:
+		poser(n, "neige_poteau", Vector3(0, haut + 0.04, 0))
+	# Dans un massif, les quarts de case entourés de murs sont comblés.
+	for sx: int in [-1, 1]:
+		for sy: int in [-1, 1]:
+			if _cloison(carte, p + Vector3i(sx, 0, 0)) and _cloison(carte, p + Vector3i(0, sy, 0)) \
+					and _cloison(carte, p + Vector3i(sx, sy, 0)):
+				poser(n, "plein_" + style, Vector3(sx * 0.375, 0, sy * 0.375))
+
+
+## Construit l'objet d'une case dans `n`, placé au centre de la case.
+static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit: bool,
+		rng: RandomNumberGenerator) -> void:
+	var o := Carte.objet(carte, p)
+	var style: Array = STYLES.get(biome, STYLES["base"])
+	var enneige := biome in ["village", "fosse"]
+	var bois := biome in ["village", "foret", "desert", "ville"]
+	var roc := {}
+	if biome == "desert":
+		roc = {"roche": "roche_rouge"}
+	elif biome == "fosse":
+		roc = {"roche": "glace"}
+	var quart := rng.randi() % 4 * PI / 2.0
+	var libre := rng.randf() * TAU
+	match o:
+		Carte.Obj.MUR:
+			_mur(n, carte, p, style[0], enneige)
+		Carte.Obj.MUR_FORT:
+			if biome == "base":
+				poser(n, "massif", Vector3.ZERO, quart)
+			else:
+				_mur(n, carte, p, style[0] if biome in ["nid", "fosse"] else "blindage", enneige)
+		Carte.Obj.COQUE:
+			_mur(n, carte, p, "coque", false)
+		Carte.Obj.FENETRE:
+			var allumee := nuit and biome in ["village", "ville"] and rng.randf() < 0.4
+			poser(n, "fenetre_" + style[0], Vector3.ZERO, _axe(carte, p), 1.0, {"vitre": "fenetre_allumee"} if allumee else {})
+			if allumee and not Matieres.petit and fenetres_eclairees < 14:
+				fenetres_eclairees += 1
+				var lueur := OmniLight3D.new()
+				lueur.position = Vector3(0, 1.5, 0)
+				lueur.light_color = Color(1.0, 0.66, 0.32)
+				lueur.light_energy = 1.4
+				lueur.omni_range = 3.8
+				lueur.light_volumetric_fog_energy = 0.5
+				n.add_child(lueur)
+		Carte.Obj.PORTE, Carte.Obj.PORTE_OUVERTE:
+			var cadre := Node3D.new()
+			cadre.rotation.y = _axe(carte, p)
+			n.add_child(cadre)
+			poser(cadre, style[1])
+			var battant := poser(cadre, style[2], Vector3(-0.6, 0, 0))
+			if o == Carte.Obj.PORTE_OUVERTE:
+				battant.rotation.y = PI / 2.0
+		Carte.Obj.CAISSE:
+			var metal := rng.randf() < (0.75 if biome in ["base", "industriel", "nid", "fosse"] else 0.2)
+			poser(n, "caisse_metal" if metal else "caisse_bois", Vector3.ZERO, quart + rng.randf_range(-0.22, 0.22),
+				rng.randf_range(0.95, 1.08))
+		Carte.Obj.GROS:
+			match biome:
+				"ville":
+					poser(n, "voiture", Vector3.ZERO, quart, 1.02,
+						{"carrosserie": CARROSSERIES[rng.randi() % CARROSSERIES.size()]})
+				"industriel":
+					poser(n, "conteneur", Vector3.ZERO, quart,
+						1.0, {"carrosserie": CARROSSERIES[rng.randi() % CARROSSERIES.size()]})
+				"base":
+					poser(n, "armoire", Vector3.ZERO, quart)
+				"nid":
+					poser(n, "organe_1" if rng.randf() < 0.5 else "organe_2", Vector3.ZERO, libre, 1.2)
+				_:
+					poser(n, "bloc_rocheux", Vector3.ZERO, libre, rng.randf_range(0.92, 1.05), roc)
+					if biome == "village":
+						poser(n, "neige_tas", Vector3(0, 1.62, 0), libre, 0.9)
+		Carte.Obj.ARBRE:
+			var arbre := "sapin_1"
+			var taille := rng.randf_range(0.88, 1.08)
+			match biome:
+				"village", "fosse":
+					arbre = "sapin_neige"
+				"foret":
+					arbre = ["sapin_1", "sapin_1", "sapin_2", "feuillu"][rng.randi() % 4]
+				"desert":
+					arbre = "palmier"
+					taille *= 0.9
+				"ville", "industriel":
+					arbre = "feuillu" if rng.randf() < 0.7 else "arbre_mort"
+					taille *= 0.85
+				"nid":
+					arbre = "spire"
+					taille *= 0.75
+			poser(n, arbre, Vector3.ZERO, libre, taille)
+		Carte.Obj.ROCHER:
+			poser(n, "rocher_1" if rng.randf() < 0.5 else "rocher_2", Vector3.ZERO, libre, rng.randf_range(0.9, 1.1), roc)
+			if biome == "village":
+				poser(n, "neige_tas", Vector3(0, 0.62, 0), libre, 0.75)
+		Carte.Obj.CLOTURE:
+			var ax := 0.0
+			var voisin := func(d: Vector3i) -> bool:
+				return Carte.dans(carte, p + d) and Carte.objet(carte, p + d) == Carte.Obj.CLOTURE
+			if not (voisin.call(Vector3i(1, 0, 0)) or voisin.call(Vector3i(-1, 0, 0))):
+				ax = PI / 2.0
+			poser(n, "cloture_bois" if bois else "cloture_metal", Vector3.ZERO, ax)
+		Carte.Obj.CUVE:
+			poser(n, "cuve", Vector3.ZERO, quart)
+		Carte.Obj.LAMPE:
+			poser(n, "lampadaire")
+		Carte.Obj.ESCALIER:
+			poser(n, "escalier_bois" if bois else "escalier_metal")
+		Carte.Obj.NOYAU:
+			poser(n, "noyau", Vector3.ZERO, libre)
+		Carte.Obj.COEUR:
+			poser(n, "coeur_fosse")
+		Carte.Obj.EPAVE:
+			poser(n, "epave", Vector3.ZERO, libre)
+		Carte.Obj.CONSOLE:
+			poser(n, "console", Vector3.ZERO, quart)
+		Carte.Obj.ORGANE:
+			poser(n, "organe_1" if rng.randf() < 0.5 else "organe_2", Vector3.ZERO, libre, rng.randf_range(0.85, 1.05))
+		Carte.Obj.GLACE:
+			poser(n, "bloc_glace", Vector3.ZERO, libre, rng.randf_range(0.85, 1.05))
+
+
+# --- Détails au sol -----------------------------------------------------------------
+
+## type de sol : [modèle, chance par case, exemplaires, matières remplacées]
+static func _details(sol: int, biome: String) -> Array:
+	match sol:
+		1:
+			return [["touffe", 0.75, 4, {}], ["cailloux", 0.14, 1, {}], ["buisson", 0.05, 1, {}]]
+		2:
+			return [["neige_tas", 0.06, 1, {}], ["cailloux", 0.03, 1, {}], ["touffe", 0.1, 2, {"brin": "brin_sec"}]]
+		3:
+			return [["cailloux", 0.18, 1, {"roche": "roche_rouge"}], ["touffe", 0.08, 3, {"brin": "brin_sec"}]]
+		4, 9:
+			return [["debris", 0.09 if biome != "base" else 0.02, 1, {}]]
+		7:
+			return [["champignons", 0.2, 1, {}], ["cristaux", 0.04, 1, {"cristal": "veine"}]]
+		8:
+			return [["cristaux", 0.13, 1, {}], ["neige_tas", 0.08, 1, {}]]
+	return []
+
+
+## Parsème les cases libres ; un MultiMesh par modèle et par étage.
+static func parsemer(etages: Array, carte: Dictionary, biome: String, terrain: RefCounted) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	for z in carte["n"]:
+		var lots := {}
+		for y in carte["h"]:
+			for x in carte["w"]:
+				var p := Vector3i(x, y, z)
+				if Carte.objet(carte, p) != 0:
+					continue
+				for d: Array in _details(Carte.sol(carte, p), biome):
+					if rng.randf() > d[1]:
+						continue
+					var cle: String = d[0] + str(d[3])
+					if not lots.has(cle):
+						lots[cle] = [d[0], d[3], []]
+					for i in d[2]:
+						var px: float = x * C + rng.randf_range(-0.6, 0.6)
+						var pz: float = y * C + rng.randf_range(-0.6, 0.6)
+						var sol: float = terrain.hauteur(px, pz) if z == 0 else 0.0
+						var taille := Vector3.ONE * rng.randf_range(0.7, 1.15)
+						if d[0] == "neige_tas":
+							taille.y *= 0.55
+						var base := Basis(Vector3.UP, rng.randf() * TAU).scaled(taille)
+						lots[cle][2].append(Transform3D(base, Vector3(px, z * H + sol, pz)))
+		for cle: String in lots:
+			var lot: Array = lots[cle]
+			_semer(etages[z], lot[0], lot[1], lot[2], false)
+
+
+static func _semer(parent: Node3D, nom: String, remplacer: Dictionary, places: Array, ombres: bool) -> void:
+	if places.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = maillage(nom, remplacer)
+	mm.instance_count = places.size()
+	for i in places.size():
+		mm.set_instance_transform(i, places[i])
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = mm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombres else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(m)
+
+
+# --- Horizon -------------------------------------------------------------------------
+
+## [modèle, nombre, distance mini, distance maxi (en mètres), échelle mini, maxi, matières]
+static func _horizon(biome: String) -> Array:
+	match biome:
+		"village":
+			return [["chalet", 7, 6.0, 20.0, 0.9, 1.1, {}], ["sapin_neige", 170, 3.5, 31.0, 0.9, 1.7, {}],
+				["rocher_1", 26, 2.0, 20.0, 0.8, 2.2, {}], ["neige_tas", 60, 0.8, 16.0, 1.0, 2.4, {}],
+				["falaise", 14, 22.0, 31.0, 1.4, 2.6, {}]]
+		"foret":
+			return [["sapin_1", 160, 3.5, 31.0, 0.9, 1.7, {}], ["sapin_2", 110, 3.0, 30.0, 0.9, 1.5, {}],
+				["feuillu", 45, 4.0, 30.0, 0.9, 1.4, {}], ["rocher_2", 30, 1.5, 20.0, 0.8, 2.0, {}],
+				["buisson", 140, 0.8, 18.0, 0.9, 1.8, {}], ["touffe", 500, 0.4, 12.0, 0.9, 1.6, {}]]
+		"desert":
+			var rouge := {"roche": "roche_rouge"}
+			return [["rocher_1", 55, 1.5, 24.0, 0.8, 2.6, rouge], ["bloc_rocheux", 26, 4.0, 30.0, 1.0, 2.6, rouge],
+				["falaise", 18, 20.0, 31.0, 1.2, 2.8, rouge], ["palmier", 16, 4.0, 22.0, 0.9, 1.2, {}],
+				["cailloux", 130, 0.5, 18.0, 1.0, 2.2, rouge], ["touffe", 90, 0.5, 16.0, 1.0, 1.8, {"brin": "brin_sec"}]]
+		"ville":
+			return [["immeuble_1", 24, 7.0, 24.0, 0.95, 1.25, {}], ["immeuble_2", 18, 12.0, 31.0, 0.95, 1.3, {}],
+				["voiture", 14, 2.0, 7.0, 1.0, 1.05, {"carrosserie": "peint_blanc"}],
+				["lampadaire", 14, 2.5, 6.0, 1.0, 1.1, {}], ["debris", 90, 0.5, 14.0, 1.0, 2.0, {}]]
+		"industriel":
+			return [["reservoir", 12, 6.0, 26.0, 0.8, 1.4, {}], ["conteneur", 60, 4.0, 22.0, 1.0, 1.6, {"carrosserie": "rouille"}],
+				["immeuble_2", 10, 16.0, 31.0, 1.0, 1.3, {"brique": "tole"}], ["cuve", 24, 2.0, 12.0, 1.0, 1.5, {}],
+				["debris", 70, 0.5, 14.0, 1.0, 2.0, {}]]
+		"nid":
+			return [["spire", 90, 3.5, 31.0, 0.8, 2.4, {}], ["organe_1", 60, 1.5, 24.0, 0.8, 2.2, {}],
+				["champignons", 140, 0.5, 18.0, 1.0, 3.0, {}], ["falaise", 14, 22.0, 31.0, 1.4, 2.6, {"roche": "chair_sombre"}]]
+		"fosse":
+			return [["cristal_geant", 40, 4.0, 31.0, 0.7, 2.2, {}], ["bloc_glace", 70, 2.0, 22.0, 0.8, 2.0, {}],
+				["falaise", 26, 14.0, 31.0, 1.2, 2.8, {"roche": "glace"}], ["neige_tas", 60, 0.8, 16.0, 1.0, 2.4, {}]]
+	return [["reservoir", 8, 6.0, 22.0, 0.9, 1.3, {}], ["conteneur", 30, 3.0, 16.0, 1.0, 1.4, {"carrosserie": "peint_vert"}],
+		["immeuble_2", 10, 14.0, 30.0, 1.0, 1.2, {}]]
+
+
+static func horizon(parent: Node3D, carte: Dictionary, biome: String, terrain: RefCounted) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 131
+	var mini := Vector2(-C / 2.0, -C / 2.0)
+	var maxi_ := Vector2((carte["w"] - 0.5) * C, (carte["h"] - 0.5) * C)
+	var pris: Array[Vector3] = [] # x, z, rayon des grandes pièces
+	for d: Array in _horizon(biome):
+		var places: Array = []
+		var grand: float = {"chalet": 3.4, "immeuble_1": 3.6, "immeuble_2": 3.2, "reservoir": 2.2, "falaise": 3.5,
+			"conteneur": 1.1, "voiture": 1.0}.get(d[0], 0.5)
+		var essais := 0
+		while places.size() < d[1] and essais < d[1] * 12:
+			essais += 1
+			var x := rng.randf_range(mini.x - d[3], maxi_.x + d[3])
+			var z := rng.randf_range(mini.y - d[3], maxi_.y + d[3])
+			var dehors := Vector2(maxf(0.0, maxf(mini.x - x, x - maxi_.x)), maxf(0.0, maxf(mini.y - z, z - maxi_.y)))
+			var ecart := dehors.length()
+			if ecart < d[2] or ecart > d[3]:
+				continue
+			var echelle := rng.randf_range(d[4], d[5])
+			var r: float = grand * echelle
+			if ecart < d[2] + r * 0.5 or pris.any(func(q: Vector3) -> bool: return Vector2(q.x - x, q.y - z).length() < q.z + r * 0.6):
+				continue
+			if grand > 0.6:
+				pris.append(Vector3(x, z, r))
+			var lacet := rng.randf() * TAU
+			if d[0] in ["immeuble_1", "immeuble_2", "chalet", "conteneur", "voiture"]:
+				lacet = rng.randi() % 4 * PI / 2.0 + rng.randf_range(-0.06, 0.06)
+			var y: float = terrain.hauteur_dehors(x, z) - (0.3 if d[0] == "falaise" else 0.02)
+			places.append(Transform3D(Basis(Vector3.UP, lacet).scaled(Vector3.ONE * echelle), Vector3(x, y, z)))
+		_semer(parent, d[0], d[6], places, biome != "base")

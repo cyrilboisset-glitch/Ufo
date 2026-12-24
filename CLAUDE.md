@@ -8,6 +8,8 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   fois » de `PROMPT.md` est levée.
 - Phases 1 à 7 codées et essayées sur Linux avec rendu logiciel. **Jamais lancé sur Windows, ni
   sur un vrai téléphone ou une vraie tablette** : images/s, sons et commandes à vérifier.
+- Le 2026-12-24, refonte des graphismes demandée (« Améliore les graphisme au max ») : modèles,
+  textures, décors, effets, portraits. Le poids en images/s de ces ajouts n'est pas mesuré.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -34,7 +36,15 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Aucune ressource externe : modèles, textures, sons et musiques sont générés par code (les
   sites de ressources CC0 n'ont pas été utilisés). Seule exception : une police de symboles tirée
   de DejaVu (`polices/`), car le web et Android n'ont pas ces signes.
-- Personnages : silhouettes articulées animées par code, pas de squelette importé.
+- Modèles : `outils/modeles/*.py` (Blender en module Python `bpy`) → fichiers glTF →
+  `outils/convertir.gd` → `modeles/*.scn`. La couleur de sommet porte l'ombrage ambiant ; le nom
+  de chaque surface désigne sa matière (`jeu/matieres.gd`). Repère : y en haut, -z devant.
+- Textures : `outils/matieres.py` → `textures/*.img` (WebP ; l'extension évite l'import). Elles
+  sont à inclure dans les exports (`include_filter`).
+- Personnages : squelettes construits par ces scripts, animés par code (`jeu/personnage.gd`,
+  cinématique inverse à deux os).
+- Noms et barres de vie : dessinés à l'écran par `jeu/marqueurs.gd` (taille constante).
+- Éclairage : garder faible la lumière des lampes, du feu et des tirs ; la neige sature vite.
 - Équilibrage ajusté par le robot : dégâts des Arrivants × 1,15 à l'acte 2 et × 1,5 à l'acte 3
   et dans la Fosse ; frapper au contact coûte 45 % des PA ; l'équipement d'un soldat mort est
   récupéré après une victoire.

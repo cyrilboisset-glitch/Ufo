@@ -11,7 +11,12 @@ const Donnees := preload("res://regles/donnees.gd")
 const Personnage := preload("res://jeu/personnage.gd")
 const Effets := preload("res://jeu/effets.gd")
 const Options := preload("res://jeu/options.gd")
+const Terrain := preload("res://jeu/terrain.gd")
+const Aides := preload("res://jeu/aides.gd")
 const Qualite := preload("res://scripts/qualite.gd")
+const Matieres := preload("res://jeu/matieres.gd")
+const Decors := preload("res://jeu/decors.gd")
+const Marqueurs := preload("res://jeu/marqueurs.gd")
 
 const C := 1.5
 const H := 3.0
@@ -38,9 +43,13 @@ var _soleil := DirectionalLight3D.new()
 var _lampes: Array[Light3D] = []
 var _meteo := GPUParticles3D.new()
 var _etages: Array[Node3D] = []
+var _terrain: RefCounted
 var _cases := {} # indice -> Node3D
 var _persos := {} # id -> Personnage
-var _etiquettes := {}
+var _etiquettes := {} # id -> repère de l'unité
+var reperes: Array = [] # zones nommées
+var notes := {"chemin": [], "visee": []}
+var _eclat := DirectionalLight3D.new() # lumière d'appoint sur les seuls personnages
 var _anneau := MeshInstance3D.new()
 var _brume := MeshInstance3D.new()
 var _brume_image: Image
@@ -65,6 +74,7 @@ var _survol := HORS
 
 
 func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
+	Decors.fenetres_eclairees = 0
 	combat = combat_
 	audio = audio_
 	var e: Dictionary = combat.e
@@ -82,6 +92,9 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 		for y in carte["h"]:
 			for x in carte["w"]:
 				_construire_case(Vector3i(x, y, z))
+	Decors.parsemer(_etages, carte, e["biome"], _terrain)
+	Decors.horizon(self, carte, e["biome"], _terrain)
+	_creer_transport()
 	_creer_lampes()
 	for u: Dictionary in e["unites"]:
 		_creer_unite(u)
@@ -93,6 +106,24 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	add_child(_fantomes)
 	add_child(camera)
 	camera.fov = 48
+	_eclat.light_cull_mask = 2
+	_eclat.light_color = Color(0.86, 0.92, 1.0)
+	_eclat.light_energy = 1.1 if nuit else 0.45
+	_eclat.shadow_enabled = false
+	add_child(_eclat)
+	var couche := CanvasLayer.new()
+	couche.layer = -1
+	add_child(couche)
+	var voile_bords := ColorRect.new()
+	voile_bords.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	voile_bords.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bords := ShaderMaterial.new()
+	bords.shader = preload("res://shaders/vignette.gdshader")
+	voile_bords.material = bords
+	couche.add_child(voile_bords)
+	var marqueurs := Marqueurs.new()
+	marqueurs.vue = self
+	couche.add_child(marqueurs)
 	_creer_brume()
 	_creer_meteo()
 	appliquer_qualite(qualite)
@@ -110,6 +141,18 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 
 func appliquer_qualite(niveau_q: Dictionary) -> void:
 	Qualite.appliquer(niveau_q, _env, _soleil, _lampes, _meteo, get_viewport())
+	# Le mode Compatibilité brûle les sols enneigés.
+	if combat.e["biome"] in ["village", "fosse"] and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		_env.tonemap_exposure *= 0.75
+	# Léger flou au loin, pour la profondeur, sur les réglages les plus beaux.
+	if niveau_q.get("flou", false):
+		var objectif := CameraAttributesPractical.new()
+		objectif.dof_blur_far_enabled = true
+		objectif.dof_blur_far_transition = 14.0
+		objectif.dof_blur_amount = 0.06
+		camera.attributes = objectif
+	else:
+		camera.attributes = null
 	if String(biome["meteo"]) == "":
 		_meteo.emitting = false
 
@@ -160,111 +203,17 @@ func _creer_ambiance() -> void:
 
 
 func _mat(nom: String) -> Material:
-	if _matieres.has(nom):
-		return _matieres[nom]
-	var m: Material
-	match nom:
-		"herbe": m = Materiaux.matiere(Color(0.13, 0.17, 0.09), 0.85, 0.0, 2, 0.35)
-		"neige": m = Materiaux.matiere(Color(0.82, 0.86, 0.93), 0.75, 0.0, 3, 0.25)
-		"sable": m = Materiaux.matiere(Color(0.66, 0.49, 0.29), 0.9, 0.0, 4, 0.3)
-		"route": m = Materiaux.matiere(Color(0.14, 0.15, 0.17), 0.45, 0.0, 5, 0.6)
-		"plancher": m = Materiaux.matiere(Color(0.36, 0.24, 0.14), 0.55, 0.0, 6, 0.8)
-		"tole": m = Materiaux.matiere(Color(0.24, 0.28, 0.33), 0.45, 0.35, 7, 0.7)
-		"organique": m = Materiaux.matiere(Color(0.3, 0.14, 0.34), 0.2, 0.1, 8, 0.45)
-		"glace": m = Materiaux.matiere(Color(0.45, 0.62, 0.75), 0.12, 0.1, 9, 0.3)
-		"beton": m = Materiaux.matiere(Color(0.34, 0.35, 0.37), 0.7, 0.0, 10, 0.5)
-		"bois": m = Materiaux.matiere(Color(0.33, 0.21, 0.12), 0.7, 0.0, 11, 0.9)
-		"pierre": m = Materiaux.matiere(Color(0.3, 0.31, 0.33), 0.65, 0.0, 12, 0.7)
-		"gres": m = Materiaux.matiere(Color(0.62, 0.44, 0.27), 0.85, 0.0, 13, 0.6)
-		"brique": m = Materiaux.matiere(Color(0.42, 0.21, 0.16), 0.75, 0.0, 14, 1.2)
-		"acier": m = Materiaux.matiere(Color(0.3, 0.38, 0.46), 0.4, 0.45, 15, 1.0)
-		"blindage": m = Materiaux.matiere(Color(0.24, 0.29, 0.38), 0.45, 0.3, 16, 0.6)
-		"rouge": m = Materiaux.matiere(Color(0.55, 0.1, 0.07), 0.35, 0.5, 17, 1.0)
-		"jaune": m = Materiaux.matiere(Color(0.85, 0.62, 0.1), 0.45, 0.3, 18, 1.0)
-		"feuillage": m = Materiaux.matiere(Color(0.05, 0.13, 0.09), 0.7, 0.0, 19, 1.5)
-		"caillou": m = Materiaux.matiere(Color(0.25, 0.26, 0.28), 0.8, 0.0, 20, 0.8)
-		"coque": m = Materiaux.matiere(Color(0.12, 0.16, 0.2), 0.18, 0.95, 21, 0.6)
-		"vitre":
-			var v := StandardMaterial3D.new()
-			v.albedo_color = Color(0.55, 0.7, 0.9, 0.28)
-			v.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			v.roughness = 0.05
-			v.metallic = 0.6
-			m = v
-		"glacon":
-			var v := StandardMaterial3D.new()
-			v.albedo_color = Color(0.55, 0.8, 0.95, 0.6)
-			v.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-			v.roughness = 0.04
-			v.metallic = 0.3
-			m = v
-		"lampe": m = Materiaux.lumineux(AMBRE, 4.0)
-		"ecran": m = Materiaux.lumineux(CYAN, 2.2)
-		"veine": m = Materiaux.lumineux(Color(0.65, 0.25, 1.0), 2.5)
-		"douille": m = Materiaux.matiere(Color(0.85, 0.62, 0.2), 0.3, 0.7, 17, 4.0)
-		"coeur": m = Materiaux.lumineux(Color(1.0, 0.2, 0.55), 3.0)
-		"mouille", "mouille_terre":
-			var s := ShaderMaterial.new()
-			s.shader = preload("res://shaders/sol_mouille.gdshader")
-			s.set_shader_parameter("bruit_flaques", Materiaux.bruit(7, 0.008))
-			s.set_shader_parameter("relief", Materiaux.bruit(8, 0.03, true, 6.0))
-			s.set_shader_parameter("grain", Materiaux.bruit(9, 0.05))
-			if nom == "mouille_terre":
-				s.set_shader_parameter("teinte", Vector3(0.2, 0.2, 0.13))
-			m = s
-		_: m = Materiaux.matiere(Color(0.3, 0.3, 0.3), 0.7)
-	_matieres[nom] = m
-	return m
+	return Matieres.materiau({"jaune": "peint_jaune", "rouge": "peint_rouge"}.get(nom, nom))
 
 
-func _nom_sol(sol: int) -> String:
-	var mouille := String(biome["meteo"]) == "pluie"
-	match sol:
-		1: return "mouille_terre" if mouille else "herbe"
-		2: return "neige"
-		3: return "sable"
-		4: return "mouille" if mouille else "route"
-		5: return "plancher"
-		6: return "tole"
-		7: return "organique"
-		8: return "glace"
-		9: return "mouille" if mouille else "beton"
-	return "beton"
-
-
-## Les sols sont regroupés : un seul objet dessiné par matière et par étage.
 func _creer_sol() -> void:
 	var carte: Dictionary = combat.e["carte"]
-	var dalle := BoxMesh.new()
-	dalle.size = Vector3(C, 0.2, C)
+	_terrain = Terrain.new(carte, biome, combat.e["biome"])
 	for z in carte["n"]:
-		var groupes := {}
-		for y in carte["h"]:
-			for x in carte["w"]:
-				var sol := Carte.sol(carte, Vector3i(x, y, z))
-				if sol != 0:
-					if not groupes.has(sol):
-						groupes[sol] = []
-					groupes[sol].append(Vector3(x * C, z * H - 0.1, y * C))
-		for sol: int in groupes:
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = dalle
-			mm.instance_count = groupes[sol].size()
-			for i in groupes[sol].size():
-				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, groupes[sol][i]))
-			var m := MultiMeshInstance3D.new()
-			m.multimesh = mm
-			m.material_override = _mat(_nom_sol(sol))
-			_etages[z].add_child(m)
-	# Terrain autour de la carte et sol pour la physique.
-	var autour := PlaneMesh.new()
-	autour.size = Vector2(carte["w"] * C + 80, carte["h"] * C + 80)
-	var plan := MeshInstance3D.new()
-	plan.mesh = autour
-	plan.material_override = _mat(_nom_sol(int(biome["sol"])))
-	plan.position = Vector3((carte["w"] - 1) * C / 2.0, -0.22, (carte["h"] - 1) * C / 2.0)
-	add_child(plan)
+		var sol_etage: MeshInstance3D = _terrain.etage(z)
+		if sol_etage != null:
+			_etages[z].add_child(sol_etage)
+	add_child(_terrain.paysage())
 	var corps := StaticBody3D.new()
 	var forme := CollisionShape3D.new()
 	forme.shape = WorldBoundaryShape3D.new()
@@ -288,65 +237,6 @@ func _piece(parent: Node3D, mesh: Mesh, matiere: String, position_: Vector3) -> 
 	return m
 
 
-func _cylindre(parent: Node3D, haut: float, bas: float, h: float, matiere: String, position_: Vector3) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = haut
-	mesh.bottom_radius = bas
-	mesh.height = h
-	mesh.radial_segments = 10
-	mesh.rings = 1
-	return _piece(parent, mesh, matiere, position_)
-
-
-func _boule(parent: Node3D, rayon: float, matiere: String, position_: Vector3, echelle: Vector3 = Vector3.ONE) -> MeshInstance3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = rayon
-	mesh.height = rayon * 2.0
-	mesh.radial_segments = 12
-	mesh.rings = 6
-	var m := _piece(parent, mesh, matiere, position_)
-	m.scale = echelle
-	return m
-
-
-func _matiere_mur() -> String:
-	match combat.e["biome"]:
-		"village": return "bois"
-		"foret": return "bois"
-		"desert": return "gres"
-		"ville": return "brique"
-		"industriel": return "acier"
-		"nid": return "organique"
-		"fosse": return "glace"
-	return "beton"
-
-
-func _est_cloison(p: Vector3i) -> bool:
-	if not Carte.dans(combat.e["carte"], p):
-		return false
-	return Carte.objet(combat.e["carte"], p) in [Carte.Obj.MUR, Carte.Obj.MUR_FORT, Carte.Obj.FENETRE,
-		Carte.Obj.PORTE, Carte.Obj.PORTE_OUVERTE, Carte.Obj.COQUE]
-
-
-## Murs fins reliés à leurs voisins.
-func _mur(n: Node3D, p: Vector3i, matiere: String, hauteur: float, y0: float, epais: float) -> void:
-	_bloc(n, Vector3(epais, hauteur, epais), matiere, Vector3(0, y0 + hauteur / 2.0, 0))
-	var voisins := 0
-	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		if _est_cloison(p + Vector3i(d.x, d.y, 0)):
-			voisins += 1
-			var long := (C - epais) / 2.0
-			var taille := Vector3(long if d.x != 0 else epais * 0.85, hauteur, long if d.y != 0 else epais * 0.85)
-			_bloc(n, taille, matiere, Vector3(d.x * (epais + long) / 2.0, y0 + hauteur / 2.0, d.y * (epais + long) / 2.0))
-	if voisins == 0:
-		_bloc(n, Vector3(C, hauteur, epais), matiere, Vector3(0, y0 + hauteur / 2.0, 0))
-
-
-## Axe d'une porte ou d'une fenêtre : vrai si le mur court d'est en ouest.
-func _axe_x(p: Vector3i) -> bool:
-	return _est_cloison(p + Vector3i(1, 0, 0)) or _est_cloison(p + Vector3i(-1, 0, 0))
-
-
 func _construire_case(p: Vector3i) -> void:
 	var carte: Dictionary = combat.e["carte"]
 	var k := Carte.index(carte, p)
@@ -362,135 +252,47 @@ func _construire_case(p: Vector3i) -> void:
 	_cases[k] = n
 	var rng := RandomNumberGenerator.new()
 	rng.seed = k * 2654435761 + 7
-	var mur := _matiere_mur()
-	match o:
-		Carte.Obj.MUR:
-			_mur(n, p, mur, 2.2, 0.0, 0.5)
-		Carte.Obj.MUR_FORT:
-			_mur(n, p, "blindage", 2.4, 0.0, 0.7)
-		Carte.Obj.FENETRE:
-			var ax := _axe_x(p)
-			_mur(n, p, mur, 0.8, 0.0, 0.5)
-			_mur(n, p, mur, 0.45, 1.75, 0.5)
-			_bloc(n, Vector3(C if ax else 0.06, 0.95, 0.06 if ax else C), "vitre", Vector3(0, 1.27, 0))
-			if nuit and combat.e["biome"] in ["village", "ville"] and rng.randf() < 0.5:
-				_bloc(n, Vector3(0.9 if ax else 0.03, 0.1, 0.03 if ax else 0.9), "lampe", Vector3(0, 1.72, 0))
-		Carte.Obj.PORTE, Carte.Obj.PORTE_OUVERTE:
-			var ax := _axe_x(p)
-			var pivot := Node3D.new()
-			n.add_child(pivot)
-			for cote: float in [-1.0, 1.0]:
-				var montant := Vector3(cote * 0.68, 1.1, 0) if ax else Vector3(0, 1.1, cote * 0.68)
-				_bloc(n, Vector3(0.14, 2.2, 0.5) if ax else Vector3(0.5, 2.2, 0.14), mur, montant)
-			pivot.position = Vector3(-0.6, 0, 0) if ax else Vector3(0, 0, -0.6)
-			var battant := _bloc(pivot, Vector3(1.2, 2.05, 0.1) if ax else Vector3(0.1, 2.05, 1.2),
-				"acier" if combat.e["biome"] in ["base", "industriel", "nid", "fosse"] else "bois",
-				Vector3(0.6, 1.03, 0) if ax else Vector3(0, 1.03, 0.6))
-			_bloc(battant, Vector3(0.1, 0.1, 0.16) if ax else Vector3(0.16, 0.1, 0.1), "jaune",
-				Vector3(0.42, 0, 0) if ax else Vector3(0, 0, 0.42))
-			if o == Carte.Obj.PORTE_OUVERTE:
-				pivot.rotation.y = PI / 2.0 if ax else -PI / 2.0
-		Carte.Obj.CAISSE:
-			var t := rng.randf_range(0.82, 1.02)
-			var c_ := _bloc(n, Vector3(t, t * 0.9, t), "acier" if rng.randf() < 0.35 else "bois", Vector3(0, t * 0.45, 0))
-			c_.rotation.y = rng.randf_range(-0.3, 0.3)
-			_bloc(c_, Vector3(t + 0.02, 0.09, t + 0.02), "blindage", Vector3(0, t * 0.22, 0))
-		Carte.Obj.GROS:
-			match combat.e["biome"]:
-				"ville":
-					_bloc(n, Vector3(1.4, 0.6, 1.3), "rouge" if rng.randf() < 0.5 else "acier", Vector3(0, 0.55, 0))
-					_bloc(n, Vector3(1.0, 0.55, 1.0), "vitre", Vector3(0, 1.12, 0))
-					_bloc(n, Vector3(1.05, 0.08, 1.05), "blindage", Vector3(0, 1.43, 0))
-					for x: float in [-0.55, 0.55]:
-						for z: float in [-0.5, 0.5]:
-							var roue := _cylindre(n, 0.24, 0.24, 0.18, "blindage", Vector3(x, 0.24, z))
-							roue.rotation.x = PI / 2.0
-				"desert", "foret":
-					_boule(n, 0.8, "caillou" if combat.e["biome"] == "foret" else "gres", Vector3(0, 0.6, 0),
-						Vector3(0.95, rng.randf_range(1.1, 1.5), 0.9)).rotation.y = rng.randf() * TAU
-				_:
-					_bloc(n, Vector3(1.4, 1.9, 1.3), "acier" if combat.e["biome"] != "village" else "bois", Vector3(0, 0.95, 0))
-					for y: float in [0.5, 1.4]:
-						_bloc(n, Vector3(1.43, 0.08, 1.33), "blindage", Vector3(0, y, 0))
-		Carte.Obj.ARBRE:
-			var t := rng.randf_range(0.85, 1.2)
-			_cylindre(n, 0.14, 0.2, 1.4 * t, "bois", Vector3(0, 0.7 * t, 0))
-			if combat.e["biome"] == "desert":
-				for i in 6:
-					var palme := _bloc(n, Vector3(1.5, 0.05, 0.3), "feuillage", Vector3(cos(TAU * i / 6.0) * 0.6, 1.45 * t, sin(TAU * i / 6.0) * 0.6))
-					palme.rotation = Vector3(0, -TAU * i / 6.0, -0.35)
-			else:
-				for etage in 3:
-					_cylindre(n, 0.0, (0.95 - etage * 0.22) * t, 1.05 * t, "feuillage", Vector3(0, (1.5 + etage * 0.6) * t, 0))
-					if combat.e["biome"] == "village":
-						_cylindre(n, 0.0, (0.5 - etage * 0.12) * t, 0.4 * t, "neige", Vector3(0, (1.95 + etage * 0.6) * t, 0))
-		Carte.Obj.ROCHER:
-			_boule(n, 0.65, "caillou" if combat.e["biome"] != "desert" else "gres", Vector3(0, 0.3, 0),
-				Vector3(rng.randf_range(0.85, 1.1), rng.randf_range(0.6, 0.95), rng.randf_range(0.85, 1.1))).rotation.y = rng.randf() * TAU
-		Carte.Obj.CLOTURE:
-			var ax := _est_objet(p + Vector3i(1, 0, 0), o) or _est_objet(p + Vector3i(-1, 0, 0), o)
-			for x: float in [-0.65, 0.0, 0.65]:
-				_bloc(n, Vector3(0.1, 1.05, 0.1), "bois", Vector3(x, 0.52, 0) if ax else Vector3(0, 0.52, x))
-			for y: float in [0.45, 0.85]:
-				_bloc(n, Vector3(C, 0.08, 0.06) if ax else Vector3(0.06, 0.08, C), "bois", Vector3(0, y, 0))
-		Carte.Obj.CUVE:
-			_cylindre(n, 0.55, 0.55, 1.5, "rouge", Vector3(0, 0.75, 0))
-			_cylindre(n, 0.58, 0.58, 0.18, "jaune", Vector3(0, 1.0, 0))
-			_cylindre(n, 0.2, 0.2, 0.22, "acier", Vector3(0, 1.6, 0))
-			var danger := Label3D.new()
-			danger.text = "⚠"
-			danger.font_size = 96
-			danger.pixel_size = 0.006
-			danger.modulate = Color(1.0, 0.85, 0.2)
-			danger.outline_size = 16
-			danger.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			danger.position = Vector3(0, 2.0, 0)
-			n.add_child(danger)
-		Carte.Obj.LAMPE:
-			_cylindre(n, 0.06, 0.09, 3.0, "blindage", Vector3(0, 1.5, 0))
-			_bloc(n, Vector3(0.34, 0.2, 0.34), "lampe", Vector3(0, 3.05, 0))
-		Carte.Obj.ESCALIER:
-			for i in 6:
-				_bloc(n, Vector3(1.3, (i + 1) * 0.5, 0.24), "beton" if combat.e["biome"] != "village" else "bois",
-					Vector3(0, (i + 1) * 0.25, 0.6 - i * 0.24))
-		Carte.Obj.NOYAU:
-			_cylindre(n, 0.45, 0.7, 0.6, "organique", Vector3(0, 0.3, 0))
-			_boule(n, 0.62, "veine", Vector3(0, 1.15, 0))
-			for i in 5:
-				var a := TAU * i / 5.0
-				var t := _cylindre(n, 0.05, 0.13, 1.6, "organique", Vector3(cos(a) * 0.6, 0.7, sin(a) * 0.6))
-				t.rotation = Vector3(-sin(a) * 0.5, 0, cos(a) * 0.5)
-		Carte.Obj.COEUR:
-			_cylindre(n, 0.5, 0.75, 0.8, "organique", Vector3(0, 0.4, 0))
-			_boule(n, 0.72, "coeur", Vector3(0, 1.6, 0), Vector3(1.0, 1.25, 1.0))
-			for i in 7:
-				var a := TAU * i / 7.0
-				var t := _cylindre(n, 0.06, 0.16, 2.6, "organique", Vector3(cos(a) * 0.75, 1.1, sin(a) * 0.75))
-				t.rotation = Vector3(-sin(a) * 0.4, 0, cos(a) * 0.4)
-		Carte.Obj.COQUE:
-			_mur(n, p, "coque", 2.0, 0.0, 0.8)
-			_bloc(n, Vector3(0.84, 0.06, 0.84), "ecran", Vector3(0, 1.5, 0))
-		Carte.Obj.EPAVE:
-			for i in 4:
-				var d := _bloc(n, Vector3(rng.randf_range(0.3, 0.8), rng.randf_range(0.15, 0.55), rng.randf_range(0.2, 0.6)),
-					"coque" if rng.randf() < 0.4 else "blindage",
-					Vector3(rng.randf_range(-0.45, 0.45), rng.randf_range(0.1, 0.45), rng.randf_range(-0.45, 0.45)))
-				d.rotation = Vector3(rng.randf_range(-0.5, 0.5), rng.randf() * TAU, rng.randf_range(-0.5, 0.5))
-		Carte.Obj.CONSOLE:
-			_bloc(n, Vector3(1.1, 0.85, 0.6), "acier", Vector3(0, 0.43, 0))
-			var e_ := _bloc(n, Vector3(0.9, 0.5, 0.06), "ecran", Vector3(0, 1.12, -0.12))
-			e_.rotation.x = -0.35
-		Carte.Obj.ORGANE:
-			for i in 4:
-				_boule(n, rng.randf_range(0.28, 0.55), "organique", Vector3(rng.randf_range(-0.35, 0.35), rng.randf_range(0.25, 1.1), rng.randf_range(-0.35, 0.35)))
-			_boule(n, 0.12, "veine", Vector3(rng.randf_range(-0.2, 0.2), rng.randf_range(0.8, 1.5), rng.randf_range(-0.2, 0.2)))
-		Carte.Obj.GLACE:
-			var g := _bloc(n, Vector3(1.25, rng.randf_range(1.5, 2.3), 1.25), "glacon", Vector3(0, 0.9, 0))
-			g.rotation = Vector3(rng.randf_range(-0.08, 0.08), rng.randf() * TAU, rng.randf_range(-0.08, 0.08))
+	Decors.case(n, carte, p, combat.e["biome"], nuit, rng)
+	if o == Carte.Obj.CUVE:
+		var danger := Label3D.new()
+		danger.text = "⚠"
+		danger.font_size = 72
+		danger.pixel_size = 0.005
+		danger.modulate = Color(1.0, 0.85, 0.2)
+		danger.outline_size = 14
+		danger.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		danger.position = Vector3(0, 2.25, 0)
+		n.add_child(danger)
 
 
-func _est_objet(p: Vector3i, o: int) -> bool:
-	return Carte.dans(combat.e["carte"], p) and Carte.objet(combat.e["carte"], p) == o
+## Le transport posé derrière sa zone, hors de la carte quand elle touche un bord.
+func _creer_transport() -> void:
+	var cases: Array = combat.e["transport"]
+	if cases.is_empty() or combat.e["type"] == "defense":
+		return
+	var carte: Dictionary = combat.e["carte"]
+	var centre := Vector2.ZERO
+	for p: Vector3i in cases:
+		centre += Vector2(p.x, p.y)
+	centre /= cases.size()
+	var bords := {Vector2(-1, 0): centre.x, Vector2(1, 0): carte["w"] - 1 - centre.x,
+		Vector2(0, -1): centre.y, Vector2(0, 1): carte["h"] - 1 - centre.y}
+	var vers := Vector2(0, 1)
+	for d: Vector2 in bords:
+		if bords[d] < bords[vers]:
+			vers = d
+	if bords[vers] > 3.0:
+		return
+	var p: Vector2 = (centre + vers * (float(bords[vers]) + 2.6)) * C
+	var appareil := Decors.poser(self, "albatros", Vector3(p.x, _terrain.hauteur_dehors(p.x, p.y), p.y),
+		atan2(vers.x, vers.y))
+	appareil.scale = Vector3.ONE * 0.95
+	var lampe := OmniLight3D.new()
+	lampe.light_color = Color(0.45, 0.9, 1.0)
+	lampe.light_energy = 1.6
+	lampe.omni_range = 7.0
+	lampe.position = Vector3(0, 0.9, -2.2)
+	appareil.add_child(lampe)
 
 
 func _creer_lampes() -> void:
@@ -522,16 +324,9 @@ func _creer_unite(u: Dictionary) -> void:
 	if u["camp"] == 1:
 		perso.creer_alien(u["espece"])
 	elif u["tourelle"]:
-		var pied := CylinderMesh.new()
-		pied.top_radius = 0.12
-		pied.bottom_radius = 0.4
-		pied.height = 1.0
-		_piece(perso, pied, "blindage", Vector3(0, 0.5, 0))
-		_bloc(perso, Vector3(0.55, 0.4, 0.6), "acier", Vector3(0, 1.2, 0))
-		_bloc(perso, Vector3(0.1, 0.1, 0.8), "blindage", Vector3(0, 1.22, -0.6))
-		_bloc(perso, Vector3(0.3, 0.06, 0.02), "lampe", Vector3(0, 1.32, -0.31))
+		Decors.poser(perso, "tourelle")
 		perso.add_child(perso.bouche)
-		perso.bouche.position = Vector3(0, 1.22, -1.05)
+		perso.bouche.position = Vector3(0, 1.22, -0.98)
 		perso.hauteur_tete = 1.6
 	elif u["camp"] == 2:
 		var couleurs := [Color(0.55, 0.2, 0.2), Color(0.2, 0.35, 0.55), Color(0.5, 0.45, 0.25), Color(0.3, 0.45, 0.3)]
@@ -542,59 +337,43 @@ func _creer_unite(u: Dictionary) -> void:
 		var tenue: Color = {"treillis": Color(0.19, 0.24, 0.2), "composite": Color(0.16, 0.2, 0.27), "egide": Color(0.1, 0.12, 0.17)}[armure]
 		var plaques: Color = {"treillis": Color(0.22, 0.27, 0.24), "composite": Color(0.27, 0.4, 0.54), "egide": Color(0.62, 0.66, 0.75)}[armure]
 		perso.creer_humain(tenue, plaques, AMBRE, false, armure, u["visage"])
+		perso.equiper(u["arme"])
 		if nuit:
 			var torche := SpotLight3D.new()
 			torche.position = Vector3(0.15, 1.35, -0.45)
 			torche.rotation_degrees.x = -10
 			torche.light_color = Color(0.85, 0.92, 1.0)
-			torche.light_energy = 6.0
-			torche.light_volumetric_fog_energy = 2.0
+			torche.light_energy = 1.8
+			torche.light_volumetric_fog_energy = 0.25
 			torche.spot_range = 14.0
 			torche.spot_angle = 26
 			perso.add_child(torche)
 			_lampes.append(torche)
-	var nom := Label3D.new()
-	nom.font_size = 40
-	nom.outline_size = 12
-	nom.pixel_size = 0.0055
-	nom.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	nom.no_depth_test = true
-	nom.render_priority = 4
-	nom.position.y = perso.hauteur_tete + 0.35
-	perso.add_child(nom)
-	_etiquettes[id] = nom
+	for m: MeshInstance3D in perso.find_children("*", "MeshInstance3D", true, false):
+		m.layers = 3
+	_etiquettes[id] = {"camp": u["camp"], "nom": "", "ratio": 1.0, "statut": "", "visible": true, "choisi": false}
 
 
 func _creer_zones() -> void:
-	for paire: Array in [[combat.e["transport"], Color(0.3, 1.0, 0.55, 0.22), "TRANSPORT"],
-			[combat.e["sortie"], Color(1.0, 0.7, 0.3, 0.28), "PASSAGE"]]:
+	for paire: Array in [[combat.e["transport"], Color(0.3, 1.0, 0.55, 0.8), "TRANSPORT"],
+			[combat.e["sortie"], Color(1.0, 0.7, 0.3, 0.9), "PASSAGE"]]:
 		var cases: Array = paire[0]
 		if cases.is_empty() or (paire[2] == "TRANSPORT" and combat.e["type"] == "defense"):
 			continue
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = paire[1]
+		var ensemble := {}
 		var centre := Vector3.ZERO
 		for p: Vector3i in cases:
-			var q := PlaneMesh.new()
-			q.size = Vector2(C * 0.92, C * 0.92)
-			var i := MeshInstance3D.new()
-			i.mesh = q
-			i.material_override = m
-			i.position = monde(p) + Vector3(0, 0.015, 0)
-			i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_etages[p.z].add_child(i)
+			ensemble[p] = true
 			centre += monde(p)
-		var l := Label3D.new()
-		l.text = paire[2]
-		l.font_size = 64
-		l.outline_size = 14
-		l.pixel_size = 0.008
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.modulate = Color(paire[1], 1.0)
-		l.position = centre / cases.size() + Vector3(0, 3.0, 0)
-		add_child(l)
+		for z in _etages.size():
+			var ici := {}
+			for p: Vector3i in ensemble:
+				if p.z == z:
+					ici[p] = true
+			Aides.zone(_etages[z], ici, paire[1], 0.06, 0.055, 0.42)
+		var milieu := centre / cases.size()
+		reperes.append({"p": milieu + Vector3(0, 0.15, 0), "z": roundi(milieu.y / H), "texte": paire[2],
+			"couleur": Color(paire[1], 1.0)})
 
 
 func _creer_anneau() -> void:
@@ -708,7 +487,7 @@ func maj_visibilite() -> void:
 	for k in _vu.size():
 		if _vu[k]:
 			_explore[k] = 1
-		_brume_image.set_pixel(k % w, k / w, Color(0.0 if _vu[k] else (0.34 if _explore[k] else 0.72), 0, 0))
+		_brume_image.set_pixel(k % w, k / w, Color(0.0 if _vu[k] else (0.28 if _explore[k] else 0.56), 0, 0))
 	_brume_texture.update(_brume_image)
 
 
@@ -750,29 +529,29 @@ func synchroniser() -> void:
 
 
 func _maj_etiquette(u: Dictionary) -> void:
-	var l: Label3D = _etiquettes[u["id"]]
-	l.visible = not u["mort"]
-	var plein := clampi(ceili(5.0 * u["pv"] / maxf(1, u["pv_max"])), 0, 5)
-	var jauge := "▮".repeat(plein) + "▯".repeat(5 - plein)
+	var info: Dictionary = _etiquettes[u["id"]]
+	info["visible"] = not u["mort"]
+	info["ratio"] = float(u["pv"]) / maxf(1.0, u["pv_max"])
+	info["statut"] = ""
 	if u["camp"] == 0:
-		var suite := ""
+		info["nom"] = String(u["nom"]).get_slice(" ", 0)
 		if u["a_terre"]:
-			suite = "\nÀ TERRE (%d)" % u["agonie"]
+			info["statut"] = "À TERRE (%d)" % u["agonie"]
 		elif u["saigne"]:
-			suite = "\nSaigne"
+			info["statut"] = "Saigne"
 		elif u["panique"] != "":
-			suite = "\nPanique"
-		l.text = "● %s\n%s%s" % [u["nom"].get_slice(" ", 0), jauge, suite]
-		l.modulate = Color(0.75, 0.92, 1.0) if not u["a_terre"] else ROUGE
+			info["statut"] = "Panique"
 	elif u["camp"] == 1:
-		l.text = "▲ %s\n%s%s" % [u["nom"], jauge, "\nParalysie %d" % u["paralysie"] if u["paralysie"] > 0 else ""]
-		l.modulate = Color(1.0, 0.55, 0.45)
+		info["nom"] = u["nom"]
+		if u["paralysie"] > 0:
+			info["statut"] = "Paralysie %d" % u["paralysie"]
 	else:
-		l.text = "◆ Civil"
-		l.modulate = Color(1.0, 0.9, 0.55)
+		info["nom"] = "Civil"
 
 
 func selectionner(u: Dictionary) -> void:
+	for id: int in _etiquettes:
+		_etiquettes[id]["choisi"] = not u.is_empty() and id == u["id"]
 	if u.is_empty():
 		_anneau.visible = false
 		return
@@ -813,9 +592,10 @@ func _maj_feux() -> void:
 			# Une seule lumière pour deux foyers : assez pour l'ambiance.
 			if dico[2] and existants.size() % 2 == 0:
 				var l := OmniLight3D.new()
-				l.light_color = Color(1.0, 0.5, 0.15)
-				l.light_energy = 2.5
-				l.omni_range = 5.0
+				l.light_color = Color(1.0, 0.38, 0.06)
+				l.light_energy = 0.7
+				l.light_volumetric_fog_energy = 0.15
+				l.omni_range = 4.5
 				l.position = monde(p) + Vector3(0, 1.0, 0)
 				n.add_child(l)
 			existants[k] = n
@@ -866,63 +646,66 @@ func _fantome(p: Vector3i, signe: String) -> Label3D:
 # --- Aides visuelles avant de confirmer --------------------------------------------
 
 func effacer_aides() -> void:
+	notes = {"chemin": [], "visee": []}
 	for n: Node3D in [_surlignage, _trajet, _visee]:
 		for enfant in n.get_children():
 			enfant.queue_free()
 
 
-func _carreau(parent: Node3D, p: Vector3i, couleur: Color, taille: float, y: float) -> void:
-	var cle := "carreau%s%f" % [couleur.to_html(), taille]
-	if not _matieres.has(cle):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = couleur
-		m.render_priority = 1
-		var q := PlaneMesh.new()
-		q.size = Vector2.ONE * taille
-		q.material = m
-		_matieres[cle] = q
-	var i := MeshInstance3D.new()
-	i.mesh = _matieres[cle]
-	i.position = monde(p) + Vector3(0, y, 0)
-	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(i)
-
-
-## Cases atteignables : ambre si l'on peut encore tirer ensuite, bleu sinon.
-func montrer_portee(zone: Dictionary, pa: int, reserve: int, occupees: Dictionary) -> void:
+## Contour des cases atteignables : ambre si l'on peut encore tirer ensuite, bleu au-delà.
+func montrer_portee(zone: Dictionary, pa: int, reserve: int, _occupees: Dictionary) -> void:
 	for enfant in _surlignage.get_children():
 		enfant.queue_free()
+	var proches := {}
+	var toutes := {}
 	for p: Vector3i in zone:
-		if p.z > niveau or zone[p][0] == 0 or occupees.has(p):
+		if p.z > niveau:
 			continue
-		var apres: int = pa - zone[p][0]
-		_carreau(_surlignage, p, Color(1.0, 0.7, 0.3, 0.17) if apres >= reserve else Color(0.3, 0.6, 1.0, 0.13), C * 0.86, 0.03)
+		toutes[p] = true
+		if pa - zone[p][0] >= reserve:
+			proches[p] = true
+	if toutes.size() < 2:
+		return
+	Aides.zone(_surlignage, _sans_trous(proches), Color(1.0, 0.66, 0.22, 0.75), 0.03, 0.07, 0.22)
+	Aides.zone(_surlignage, _sans_trous(toutes), Color(0.28, 0.62, 1.0, 0.6), 0.0, 0.065, 0.22)
+
+
+func _sans_trous(cases: Dictionary) -> Dictionary:
+	var plein := cases.duplicate()
+	var voisines := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]
+	for passe in 2:
+		for p: Vector3i in plein.keys():
+			for d: Vector3i in voisines:
+				var q: Vector3i = p + d
+				if plein.has(q) or not Carte.dans(combat.e["carte"], q) or Carte.objet(combat.e["carte"], q) == 0:
+					continue
+				var autour := 0
+				for d2: Vector3i in voisines:
+					autour += 1 if plein.has(q + d2) else 0
+				if autour >= 3:
+					plein[q] = true
+	return plein
 
 
 func montrer_chemin(chemin: Array, texte: String) -> void:
 	for enfant in _trajet.get_children():
 		enfant.queue_free()
+	notes["chemin"] = []
+	if chemin.is_empty():
+		return
+	var points: Array = []
 	for p: Vector3i in chemin:
-		_carreau(_trajet, p, Color(0.35, 0.95, 1.0, 0.75), 0.38, 0.06)
-	if not chemin.is_empty():
-		var l := Label3D.new()
-		l.text = texte
-		l.font_size = 56
-		l.outline_size = 14
-		l.pixel_size = 0.006
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.position = monde(chemin[-1]) + Vector3(0, 0.8, 0)
-		_trajet.add_child(l)
-		_carreau(_trajet, chemin[-1], Color(0.35, 0.95, 1.0, 0.35), C * 0.9, 0.05)
+		points.append(monde(p) + Vector3(0, 0.09, 0))
+	Aides.trace(_trajet, points, Color(0.45, 0.95, 1.0, 0.95))
+	Aides.anneau(_trajet, points[-1], 0.55, Color(0.45, 0.95, 1.0, 0.95))
+	notes["chemin"] = [monde(chemin[-1]) + Vector3(0, 0.7, 0), texte, Color(0.6, 0.95, 1.0)]
 
 
 ## Ligne de tir : verte si la vue est dégagée, rouge sinon.
 func montrer_visee(de: Vector3i, vers: Vector3i, degagee: bool, texte: String) -> void:
 	for enfant in _visee.get_children():
 		enfant.queue_free()
+	notes["visee"] = []
 	var a := monde(de) + Vector3(0, 1.45, 0)
 	var b := monde(vers) + Vector3(0, 1.2, 0)
 	var long := a.distance_to(b)
@@ -940,29 +723,23 @@ func montrer_visee(de: Vector3i, vers: Vector3i, degagee: bool, texte: String) -
 		_visee.add_child(m)
 		m.position = a.lerp(b, (i + 0.5) / segments)
 		m.look_at(b)
-	_carreau(_visee, vers, Color(couleur, 0.45), C * 0.95, 0.04)
+	Aides.anneau(_visee, monde(vers) + Vector3(0, 0.08, 0), 0.7, Color(couleur, 0.95))
 	if texte != "":
-		var l := Label3D.new()
-		l.text = texte
-		l.font_size = 60
-		l.outline_size = 16
-		l.pixel_size = 0.006
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.modulate = couleur
-		l.position = monde(vers) + Vector3(0, 3.1, 0)
-		_visee.add_child(l)
+		notes["visee"] = [monde(vers) + Vector3(0, 3.0, 0), texte, Color(couleur, 1.0)]
 
 
 func montrer_zone(p: Vector3i, rayon: float, couleur: Color) -> void:
 	for enfant in _visee.get_children():
 		enfant.queue_free()
+	notes["visee"] = []
 	var r := int(ceil(rayon))
+	var cases := {}
 	for y in range(p.y - r, p.y + r + 1):
 		for x in range(p.x - r, p.x + r + 1):
 			var q := Vector3i(x, y, p.z)
 			if Carte.dans(combat.e["carte"], q) and Carte.distance(p, q) <= rayon + 0.5:
-				_carreau(_visee, q, couleur, C * 0.9, 0.05)
+				cases[q] = true
+	Aides.zone(_visee, cases, Color(couleur, 0.95), 0.14, 0.08)
 
 
 # --- Lecture des événements ----------------------------------------------------
@@ -1044,6 +821,11 @@ func _un(ev: Dictionary, annonce: Callable) -> void:
 		"degats":
 			if perso.visible:
 				perso.toucher()
+				if ev["n"] > 0:
+					var alien: bool = u["camp"] == 1
+					var z: int = u["p"].z
+					Effets.sang(self, _etages[z], perso.position + Vector3(0, 1.1, 0), z * H,
+						Color(0.25, 0.85, 0.95, 0.85) if alien else Color(0.45, 0.02, 0.02, 0.95), alien)
 				Effets.texte_flottant(self, monde(ev["p"]) + Vector3(0, perso.hauteur_tete, 0),
 					"-%d" % ev["n"] if ev["n"] > 0 else "blindage", ROUGE if ev["n"] > 0 else CYAN)
 				if u["camp"] != 1 and ev["n"] > 0:
@@ -1076,7 +858,8 @@ func _un(ev: Dictionary, annonce: Callable) -> void:
 		"objet", "ramasse":
 			if perso.visible:
 				var nom: String = ev.get("objet", "")
-				perso.geste("soin" if nom == "trousse" else "tir" if nom == "grenade" else "recharge", 0.6)
+				perso.geste("soin" if nom == "trousse" else "lancer" if nom in ["grenade", "fumigene", "fusee"] else "recharge",
+					0.9 if nom == "trousse" else 0.7)
 				audio.jouer_en(self, perso.position, "soin" if nom == "trousse" else "recharge")
 				if nom in ["grenade", "fumigene", "fusee"]:
 					await _lancer(perso.position + Vector3(0, 1.6, 0), monde(ev["p"]))
@@ -1235,15 +1018,16 @@ func _jouer_tir(ev: Dictionary, u: Dictionary, perso: Node3D) -> void:
 			epais = 0.08
 		"tir_lourd": epais = 0.07
 	audio.jouer_en(self, depart, ev["son"])
-	Effets.eclair(self, depart, couleur, 5.0, 7.0, 0.14)
-	Effets.gerbe(self, depart, couleur, 6, 1.5, 0.12, 0.2)
+	Effets.eclair(self, depart, couleur, 2.2, 5.0, 0.14)
+	var axe := (arrivee - depart).normalized()
+	Effets.bouche(self, depart, axe, couleur, 0.95 if epais > 0.05 else 0.7)
 	var duree := Effets.trace(self, depart, arrivee, couleur, epais)
 	if u["camp"] == 0 and visible_ and not u["tourelle"] and ev["son"] != "resonance":
 		var droite := Vector3(cos(perso.rotation.y), 0, -sin(perso.rotation.y))
 		Effets.debris(self, depart - (arrivee - depart).normalized() * 0.4, Vector3(0.03, 0.03, 0.07), _mat("jaune"),
 			droite * _hasard.randf_range(1.5, 2.5) + Vector3(0, 2.0, 0), 4.0)
 	await _attendre(duree)
-	Effets.gerbe(self, arrivee, couleur, 9 if ev["touche"] else 6, 2.5, 0.35, 0.09)
+	Effets.impact(self, arrivee, axe, couleur, ev["touche"])
 	Effets.eclair(self, arrivee, couleur, 1.5, 3.0, 0.2)
 	if not ev["touche"]:
 		var z: int = ev["vers"].z
@@ -1279,10 +1063,8 @@ func _lancer(de: Vector3, vers: Vector3) -> void:
 func _exploser(p: Vector3i, rayon: int) -> void:
 	var centre := monde(p) + Vector3(0, 0.8, 0)
 	audio.jouer_en(self, centre, "explosion", 4.0)
-	Effets.eclair(self, centre, Color(1.0, 0.6, 0.25), 14.0, rayon * 5.0, 0.5)
-	Effets.gerbe(self, centre, Color(1.0, 0.55, 0.15), 50, 4.0 + rayon * 1.5, 0.6, 0.8)
-	Effets.gerbe(self, centre, Color(1.0, 0.85, 0.5), 30, 9.0, 0.7, 0.1)
-	Effets.gerbe(self, centre, Color(0.2, 0.2, 0.22, 0.7), 20, 2.0, 1.6, 1.4, false, 0.5)
+	Effets.eclair(self, centre, Color(1.0, 0.55, 0.2), 6.0, rayon * 4.5, 0.5)
+	Effets.explosion(self, centre, float(rayon))
 	for i in 8:
 		Effets.debris(self, centre, Vector3.ONE * _hasard.randf_range(0.06, 0.16), _mat("blindage"),
 			Vector3(_hasard.randf_range(-6, 6), _hasard.randf_range(2, 8), _hasard.randf_range(-6, 6)), 5.0)
@@ -1307,6 +1089,9 @@ func _placer_camera() -> void:
 	var centre := cible_camera + Vector3(0, 0.6, 0)
 	camera.position = centre + direction * distance
 	camera.look_at_from_position(camera.position, centre)
+	_eclat.rotation = Vector3(-0.6, angle + 0.55, 0)
+	if camera.attributes is CameraAttributesPractical:
+		(camera.attributes as CameraAttributesPractical).dof_blur_far_distance = distance + 13.0
 	if _secousse > 0.0:
 		camera.position += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * _secousse
 

@@ -5,6 +5,8 @@ signal case_cliquee(case_: Vector2i)
 
 const Materiaux := preload("res://scripts/vitrine/materiaux.gd")
 const Personnage := preload("res://jeu/personnage.gd")
+const Matieres := preload("res://jeu/matieres.gd")
+const Decors := preload("res://jeu/decors.gd")
 const Donnees := preload("res://regles/donnees.gd")
 const Campagne := preload("res://regles/campagne.gd")
 
@@ -21,7 +23,7 @@ var _gens: Array = [] # [personnage, centre, but, attente]
 var _rng := RandomNumberGenerator.new()
 # Un peu devant le centre : la base monte à l'écran et laisse la place aux boutons.
 var _cible := Vector3(3 * T, 0, 2.7 * T)
-var _distance := 44.0
+var _distance := 39.0
 var _angle := 0.0
 var _doigts := {}
 var _appui := Vector2.ZERO
@@ -40,8 +42,12 @@ func _ready() -> void:
 	env.ambient_light_color = Color(0.4, 0.5, 0.7)
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.3 if RenderingServer.get_current_rendering_method() != "gl_compatibility" else 1.6
+	env.tonemap_exposure = 1.3 if RenderingServer.get_current_rendering_method() != "gl_compatibility" else 1.25
 	env.glow_enabled = true
+	env.glow_bloom = 0.05
+	env.ssao_enabled = RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.05
 	monde.environment = env
 	add_child(monde)
 	var soleil := DirectionalLight3D.new()
@@ -78,8 +84,10 @@ func montrer(campagne_: RefCounted, base_: Dictionary) -> void:
 	for n in _salles.get_children():
 		n.queue_free()
 	_gens.clear()
-	var roche := Materiaux.matiere(Color(0.1, 0.09, 0.09), 0.95, 0.0, 30, 0.25)
-	_boite(_salles, Vector3(7 * T + 8, 1.0, 5 * T + 8), roche, Vector3(3 * T, -0.9, 2 * T))
+	var fond := Matieres.materiau("roche").duplicate() as StandardMaterial3D
+	fond.albedo_color = fond.albedo_color.darkened(0.6)
+	_boite(_salles, Vector3(11 * T, 1.0, 9 * T), fond, Vector3(3 * T, -0.9, 2 * T))
+	_creer_abords()
 	var reliees := Campagne.connectees(base)
 	var appareils: Array = campagne.appareils_de(base["id"])
 	for y in 5:
@@ -111,8 +119,9 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 	var n := Node3D.new()
 	n.position = centre
 	_salles.add_child(n)
-	var sol := Materiaux.matiere(Color(0.22, 0.25, 0.3), 0.45, 0.4, 31, 0.8)
-	var mur := Materiaux.matiere(Color(0.34, 0.37, 0.43), 0.6, 0.3, 32, 0.6)
+	var sol := Matieres.materiau("tole")
+	var mur := Matieres.materiau("blindage")
+	var liseré := Matieres.materiau("cristal")
 	_boite(n, Vector3(T - 0.15, 0.3, T - 0.15), sol, Vector3(0, -0.15, 0))
 	# Coupe : les murs du fond sont hauts, ceux de devant à peine marqués.
 	for d: Array in [[Vector2i(0, -1), Vector3(0, 0, -1), 2.2], [Vector2i(-1, 0), Vector3(-1, 0, 0), 1.4],
@@ -122,6 +131,9 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 		var position_: Vector3 = d[1] * (T / 2.0 - 0.12) + Vector3(0, d[2] / 2.0, 0)
 		if not ouvert:
 			_boite(n, long, mur, position_)
+			if d[2] > 1.0:
+				var filet := Vector3(long.x * 1.04 if d[1].x != 0 else long.x, 0.05, long.z if d[1].x != 0 else long.z * 1.04)
+				_boite(n, filet, liseré, position_ + Vector3(0, d[2] / 2.0 - 0.18, 0))
 			continue
 		for s: float in [-1.0, 1.0]:
 			var morceau := long
@@ -140,18 +152,21 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 	lumiere.light_color = AMBRE if type in ["quartiers", "atelier", "entrepot"] else Color(0.7, 0.85, 1.0)
 	n.add_child(lumiere)
 	if salle["reste"] > 0:
-		var jaune := Materiaux.matiere(Color(0.8, 0.6, 0.1), 0.5, 0.3, 33, 2.0)
+		var jaune := Matieres.materiau("peint_jaune")
 		for x: float in [-2.0, 2.0]:
 			for z: float in [-2.0, 2.0]:
 				_boite(n, Vector3(0.12, 2.0, 0.12), jaune, Vector3(x, 1.0, z))
 			_boite(n, Vector3(0.1, 0.1, 4.1), jaune, Vector3(x, 1.9, 0))
 		_texte(centre + Vector3(0, 2.6, 0), "%s\ntravaux : %d j" % [def["nom"], salle["reste"]], AMBRE, 56)
+		Decors.poser(n, "caisse_bois", Vector3(-1.2, 0, -0.4), 0.4)
+		Decors.poser(n, "debris", Vector3(0.6, 0.02, 0.9), 1.0, 1.6)
 		_habiter(centre, 2, Color(0.75, 0.55, 0.1))
 		return
 	_texte(centre + Vector3(0, 2.7, -T * 0.32), def["nom"], Color(0.85, 0.93, 1.0), 52)
-	var metal := Materiaux.matiere(Color(0.18, 0.2, 0.24), 0.35, 0.8, 34, 1.5)
-	var bois := Materiaux.matiere(Color(0.36, 0.25, 0.14), 0.6, 0.0, 35, 1.5)
-	var ecran := Materiaux.lumineux(CYAN, 1.8)
+	var metal := Matieres.materiau("acier_sombre")
+	var ecran := Matieres.materiau("ecran")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = c.x * 31 + c.y + 3
 	match type:
 		"puits":
 			var t := TorusMesh.new()
@@ -160,50 +175,73 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 			var m := MeshInstance3D.new()
 			m.mesh = t
 			m.material_override = metal
-			m.position.y = 0.2
+			m.position.y = 0.1
+			m.scale.y = 0.4
 			n.add_child(m)
-			_boite(n, Vector3(1.6, 0.15, 1.6), Materiaux.lumineux(AMBRE, 1.2), Vector3(0, 0.08, 0))
-			for x: float in [-0.9, 0.9]:
+			_boite(n, Vector3(1.9, 0.1, 1.9), Matieres.materiau("tole"), Vector3(0, 0.08, 0))
+			_boite(n, Vector3(1.5, 0.02, 0.12), Matieres.materiau("lampe"), Vector3(0, 0.14, 0.7))
+			for x: float in [-1.1, 1.1]:
 				_boite(n, Vector3(0.14, 3.0, 0.14), metal, Vector3(x, 1.5, -0.9))
+				_boite(n, Vector3(0.05, 2.6, 0.02), Matieres.materiau("cristal"), Vector3(x, 1.5, -0.82))
 		"quartiers":
 			for i in 3:
-				for s: float in [-1.0, 1.0]:
-					_boite(n, Vector3(1.9, 0.35, 0.9), metal, Vector3(s * 1.7, 0.3, -1.8 + i * 1.5))
-					_boite(n, Vector3(1.7, 0.18, 0.75), Materiaux.matiere(Color(0.2, 0.3, 0.45), 0.9, 0.0, 36, 2.0), Vector3(s * 1.7, 0.56, -1.8 + i * 1.5))
-			_habiter(centre, mini(5, ceili(campagne.s["soldats"].size() / 4.0)), Color(0.22, 0.3, 0.22))
+				for cote: float in [-1.0, 1.0]:
+					var z := -1.8 + i * 1.5
+					_boite(n, Vector3(1.9, 0.16, 0.9), metal, Vector3(cote * 1.7, 0.3, z))
+					for x: float in [-0.9, 0.9]:
+						_boite(n, Vector3(0.08, 0.75, 0.9), metal, Vector3(cote * 1.7 + x, 0.38, z))
+					_boite(n, Vector3(1.66, 0.16, 0.78), Matieres.materiau("tissu_bleu"), Vector3(cote * 1.7, 0.45, z))
+					_boite(n, Vector3(0.4, 0.12, 0.6), Matieres.materiau("tissu"), Vector3(cote * 2.3, 0.57, z))
+			Decors.poser(n, "caisse_metal", Vector3(0, 0, -2.2))
+			_habiter(centre, mini(5, ceili(campagne.s["soldats"].size() / 4.0)), Color(0.19, 0.24, 0.2), true)
 		"laboratoire":
 			for i in 3:
-				_boite(n, Vector3(1.3, 0.9, 0.8), metal, Vector3(-1.8 + i * 1.8, 0.45, -1.9))
-				var e_ := _boite(n, Vector3(0.9, 0.55, 0.06), ecran, Vector3(-1.8 + i * 1.8, 1.25, -2.05))
-				e_.rotation.x = -0.2
-			var cuve := CylinderMesh.new()
-			cuve.top_radius = 0.55
-			cuve.bottom_radius = 0.55
-			cuve.height = 1.8
-			var m := MeshInstance3D.new()
-			m.mesh = cuve
-			var verre := StandardMaterial3D.new()
-			verre.albedo_color = Color(0.3, 0.9, 0.8, 0.3)
-			verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			verre.emission_enabled = true
-			verre.emission = Color(0.1, 0.6, 0.5)
-			m.material_override = verre
-			m.position = Vector3(1.6, 0.9, 0.9)
-			n.add_child(m)
+				Decors.poser(n, "console", Vector3(-1.8 + i * 1.8, 0, -2.0), PI)
+			for x: float in [-1.8, 1.8]:
+				_boite(n, Vector3(1.3, 0.2, 1.3), metal, Vector3(x, 0.1, 1.0))
+				_boite(n, Vector3(1.3, 0.16, 1.3), metal, Vector3(x, 2.1, 1.0))
+				var tube := CylinderMesh.new()
+				tube.top_radius = 0.5
+				tube.bottom_radius = 0.5
+				tube.height = 1.9
+				var m := MeshInstance3D.new()
+				m.mesh = tube
+				var verre := StandardMaterial3D.new()
+				verre.albedo_color = Color(0.3, 0.9, 0.8, 0.22)
+				verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				verre.roughness = 0.05
+				verre.metallic = 0.5
+				verre.emission_enabled = true
+				verre.emission = Color(0.1, 0.6, 0.5)
+				verre.emission_energy_multiplier = 0.6
+				m.material_override = verre
+				m.position = Vector3(x, 1.14, 1.0)
+				n.add_child(m)
+				Decors.poser(n, "organe_1" if x < 0 else "organe_2", Vector3(x, 0.25, 1.0), rng.randf() * TAU, 0.55)
 			_habiter(centre, mini(4, ceili(campagne.s["scientifiques"] / 8.0)), Color(0.85, 0.88, 0.92))
 		"atelier":
-			_boite(n, Vector3(2.6, 0.9, 1.2), metal, Vector3(-1.2, 0.45, -1.6))
-			_boite(n, Vector3(0.3, 1.8, 0.3), metal, Vector3(1.8, 0.9, -1.6))
-			var bras := _boite(n, Vector3(1.6, 0.2, 0.2), Materiaux.matiere(Color(0.85, 0.55, 0.1), 0.4, 0.6, 37, 2.0), Vector3(1.1, 1.8, -1.6))
-			bras.rotation.z = 0.2
-			_boite(n, Vector3(1.4, 0.5, 1.4), bois, Vector3(1.6, 0.25, 1.2))
+			Decors.poser(n, "console", Vector3(-1.8, 0, -2.0), PI)
+			_boite(n, Vector3(2.6, 0.1, 1.2), Matieres.materiau("acier"), Vector3(-1.2, 0.85, -0.3))
+			for x: float in [-2.35, -0.05]:
+				_boite(n, Vector3(0.12, 0.85, 1.1), metal, Vector3(x, 0.42, -0.3))
+			_boite(n, Vector3(0.5, 0.2, 0.4), Matieres.materiau("peint_rouge"), Vector3(-1.7, 1.0, -0.3))
+			# Bras de montage.
+			_boite(n, Vector3(0.5, 0.4, 0.5), metal, Vector3(1.8, 0.2, -1.4))
+			var bas := _boite(n, Vector3(0.24, 1.5, 0.24), Matieres.mobile("peint_jaune"), Vector3(1.65, 1.05, -1.4))
+			bas.rotation.z = 0.2
+			var haut := _boite(n, Vector3(1.5, 0.18, 0.18), Matieres.mobile("peint_jaune"), Vector3(0.95, 1.86, -1.4))
+			haut.rotation.z = 0.14
+			_boite(n, Vector3(0.12, 0.34, 0.12), metal, Vector3(0.26, 1.6, -1.4))
+			Decors.poser(n, "epave", Vector3(1.4, 0, 1.1), 0.7)
+			Decors.poser(n, "caisse_metal", Vector3(-2.0, 0, 1.6), 1.6)
 			_habiter(centre, mini(4, ceili(campagne.s["ingenieurs"] / 7.0)), Color(0.85, 0.5, 0.1))
 		"entrepot":
-			var rng := RandomNumberGenerator.new()
-			rng.seed = c.x * 31 + c.y
 			for i in 9:
-				var t := rng.randf_range(0.7, 1.1)
-				_boite(n, Vector3(t, t, t), bois if i % 3 else metal, Vector3(-1.8 + (i % 3) * 1.8, t / 2.0, -1.8 + (i / 3) * 1.4))
+				var p := Vector3(-1.9 + (i % 3) * 1.9, 0, -1.9 + (i / 3) * 1.35)
+				var quoi: String = ["caisse_bois", "caisse_metal", "caisse_bois", "cuve", "caisse_metal"][rng.randi() % 5]
+				Decors.poser(n, quoi, p, rng.randf_range(-0.3, 0.3), rng.randf_range(0.85, 1.05) * (0.75 if quoi == "cuve" else 1.0))
+				if rng.randf() < 0.3 and quoi == "caisse_bois":
+					Decors.poser(n, "caisse_metal", p + Vector3(0, 0.88, 0), rng.randf(), 0.75)
 			_habiter(centre, 1, Color(0.3, 0.3, 0.35))
 		"hangar":
 			var rang := 0
@@ -211,11 +249,14 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 				if base["cases"][autre]["type"] == "hangar" and base["cases"][autre]["reste"] <= 0 \
 						and (autre.y < c.y or (autre.y == c.y and autre.x < c.x)):
 					rang += 1
+			# Marquage au sol du poste de stationnement.
+			for x: float in [-2.3, 2.3]:
+				_boite(n, Vector3(0.1, 0.02, 4.6), Matieres.materiau("peint_jaune"), Vector3(x, 0.01, 0))
 			if rang < appareils.size():
 				var a: Dictionary = appareils[rang]
 				if a["etat"] == "au_sol":
 					_avion(n, a["type"])
-					_texte(centre + Vector3(0, 0.6, T * 0.3), a["nom"], Color.WHITE, 40)
+					_texte(centre + Vector3(0, 0.4, T * 0.14), a["nom"], Color.WHITE, 36)
 				else:
 					_texte(centre + Vector3(0, 1.0, 0), "%s\nen vol" % a["nom"], AMBRE, 44)
 			_habiter(centre, 1, Color(0.85, 0.5, 0.1))
@@ -227,67 +268,77 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 			parabole.is_hemisphere = true
 			var m := MeshInstance3D.new()
 			m.mesh = parabole
-			m.material_override = Materiaux.matiere(Color(0.75, 0.78, 0.82), 0.4, 0.5, 38, 1.0)
+			var blanc := Matieres.mobile("peint_blanc").duplicate() as StandardMaterial3D
+			blanc.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.material_override = blanc
 			m.position = Vector3(0, 1.6, -1.0)
 			m.rotation.x = 2.3
 			n.add_child(m)
 			m.create_tween().set_loops().tween_property(m, "rotation:y", TAU, 6.0).from(0.0)
 			for i in 2:
-				_boite(n, Vector3(1.1, 0.8, 0.5), metal, Vector3(-1.5 + i * 3.0, 0.4, 1.3))
-				_boite(n, Vector3(0.8, 0.45, 0.05), ecran, Vector3(-1.5 + i * 3.0, 1.05, 1.15))
+				Decors.poser(n, "console", Vector3(-1.6 + i * 3.2, 0, 1.2), 0.0)
+			Decors.poser(n, "armoire", Vector3(-2.0, 0, -2.2), PI)
+			Decors.poser(n, "armoire", Vector3(2.0, 0, -2.2), PI)
 			_habiter(centre, 2, Color(0.3, 0.4, 0.6))
 		"confinement":
 			for x: float in [-1.5, 1.5]:
 				var verre := StandardMaterial3D.new()
-				verre.albedo_color = Color(0.5, 0.7, 1.0, 0.18)
+				verre.albedo_color = Color(0.5, 0.7, 1.0, 0.14)
 				verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				verre.roughness = 0.04
+				verre.metallic = 0.6
 				_boite(n, Vector3(2.2, 2.0, 2.2), verre, Vector3(x, 1.0, -1.0))
-				_boite(n, Vector3(2.3, 0.1, 2.3), Materiaux.lumineux(Color(0.7, 0.3, 1.0), 1.5), Vector3(x, 0.05, -1.0))
+				_boite(n, Vector3(2.3, 0.1, 2.3), Matieres.materiau("veine"), Vector3(x, 0.05, -1.0))
+				for sx: float in [-1.1, 1.1]:
+					for sz: float in [-2.1, 0.1]:
+						_boite(n, Vector3(0.12, 2.1, 0.12), metal, Vector3(x + sx, 1.05, sz))
+				_boite(n, Vector3(2.34, 0.14, 2.34), metal, Vector3(x, 2.1, -1.0)).transparency = 0.55
 			var k := 0
 			for espece: String in campagne.s["specimens"].slice(0, 2):
 				var alien := Personnage.new()
 				n.add_child(alien)
 				alien.creer_alien(espece)
 				alien.position = Vector3(-1.5 + k * 3.0, 0, -1.0)
-				alien.scale = Vector3.ONE * 0.75
+				alien.scale = Vector3.ONE * 0.7
 				alien.rotation.y = PI
 				k += 1
+			Decors.poser(n, "console", Vector3(0, 0, 1.6))
 			_habiter(centre, 1, Color(0.85, 0.88, 0.92))
 		"tourelle":
-			_boite(n, Vector3(1.4, 0.8, 1.4), metal, Vector3(0, 0.4, 0))
-			_boite(n, Vector3(0.8, 0.6, 0.9), metal, Vector3(0, 1.1, 0))
-			_boite(n, Vector3(0.16, 0.16, 1.4), metal, Vector3(0, 1.15, 1.0))
-			_boite(n, Vector3(0.5, 0.08, 0.05), Materiaux.lumineux(Color(1.0, 0.3, 0.2), 3.0), Vector3(0, 1.3, 0.47))
+			_boite(n, Vector3(2.4, 0.3, 2.4), Matieres.materiau("beton"), Vector3(0, 0.15, 0))
+			Decors.poser(n, "tourelle", Vector3(0, 0.3, 0), PI, 1.6)
+			Decors.poser(n, "caisse_metal", Vector3(-2.0, 0, -1.8), 0.5)
+
+
+## Rochers autour de la base, pour qu'elle ne flotte pas dans le vide.
+func _creer_abords() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	for i in 150:
+		var x := rng.randf_range(-T * 1.8, T * 7.8)
+		var z := rng.randf_range(-T * 1.9, T * 5.6)
+		if x > -T * 0.75 and x < T * 6.75 and z > -T * 0.75 and z < T * 4.75:
+			continue
+		Decors.poser(_salles, "rocher_1" if i % 2 else "rocher_2", Vector3(x, -0.6, z), rng.randf() * TAU,
+			rng.randf_range(1.2, 4.0))
 
 
 func _avion(n: Node3D, type: String) -> void:
-	var coque := Materiaux.matiere(Color(0.3, 0.38, 0.48), 0.25, 0.85, 39, 1.0)
-	var verriere := Materiaux.lumineux(AMBRE, 1.0)
-	var echelle := 1.25 if type == "albatros" else 1.0
-	var fuselage := CapsuleMesh.new()
-	fuselage.radius = 0.45 if type != "albatros" else 0.75
-	fuselage.height = 3.4 * echelle
-	var m := MeshInstance3D.new()
-	m.mesh = fuselage
-	m.material_override = coque
-	m.position = Vector3(0, 0.9, 0)
-	m.rotation.x = PI / 2
-	n.add_child(m)
-	for s: float in [-1.0, 1.0]:
-		var aile := _boite(n, Vector3(1.7 * echelle, 0.1, 1.0), coque, Vector3(s * 1.1, 0.85, 0.3))
-		aile.rotation.y = s * (0.45 if type != "albatros" else 0.05)
-		_boite(n, Vector3(0.1, 0.55, 0.5), coque, Vector3(s * 0.45, 1.35, 1.3 * echelle))
-	if type == "gerfaut":
-		_boite(n, Vector3(0.2, 0.08, 2.0), Materiaux.lumineux(CYAN, 2.5), Vector3(0, 1.36, 0.2))
-	_boite(n, Vector3(0.45, 0.2, 0.7), verriere, Vector3(0, 1.25 if type != "albatros" else 1.55, -1.1 * echelle))
+	var echelle: float = {"albatros": 0.66, "faucon": 0.8, "gerfaut": 0.82}.get(type, 0.75)
+	Decors.poser(n, type if type in ["albatros", "faucon", "gerfaut"] else "faucon", Vector3.ZERO, 0.0, echelle)
 
 
-func _habiter(centre: Vector3, nombre: int, tenue: Color) -> void:
+func _habiter(centre: Vector3, nombre: int, tenue: Color, soldat: bool = false) -> void:
 	for i in nombre:
 		var p := Personnage.new()
 		p.camp = 2
 		_salles.add_child(p)
-		p.creer_humain(tenue, tenue, AMBRE, true, "", _rng.randi())
+		if soldat:
+			p.camp = 0
+			p.creer_humain(tenue, Color(0.22, 0.27, 0.24), AMBRE, false, "treillis", _rng.randi())
+			p.au_repos()
+		else:
+			p.creer_humain(tenue, tenue, AMBRE, true, "", _rng.randi())
 		p.scale = Vector3.ONE * 0.8
 		var depart := centre + Vector3(_rng.randf_range(-2.2, 2.2), 0, _rng.randf_range(-0.6, 2.2))
 		p.position = depart

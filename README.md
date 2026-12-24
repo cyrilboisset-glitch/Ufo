@@ -47,6 +47,14 @@ n'est hébergée nulle part et n'a pas été essayée dans Safari.
 
 Voir la mise en page d'un téléphone sur ordinateur : `godot --path . ++ --tactile`.
 
+## Refaire les textures et les modèles
+
+Les fichiers de `textures/` et `modeles/` sont dans le dépôt : rien à refaire pour jouer.
+
+    python3 outils/matieres.py textures              # il faut NumPy et Pillow
+    python outils/modeles/generer.py /tmp/glb        # Python avec le module bpy (Blender)
+    godot --headless --path . -s outils/convertir.gd -- /tmp/glb
+
 ## Tests
 
     godot --headless --path . -s tests/test_phase0.gd
@@ -58,6 +66,10 @@ Voir la mise en page d'un téléphone sur ordinateur : `godot --path . ++ --tact
     godot --path . -s tests/essai_jeu.gd -- --photos=/chemin
     godot --path . -s tests/essai_strategie.gd -- --photos=/chemin
     godot --path . -s tests/essai_combats.gd -- --photos=/chemin
+    # Photos pour juger l'image : une mission, la base, les personnages.
+    godot --path . -s tests/photo_combat.gd -- --type=crash --biome=village --tout --sortie=/chemin/nom
+    godot --path . -s tests/photo_base.gd -- --sortie=/chemin/nom
+    godot --path . -s tests/photo_modeles.gd -- --sortie=/chemin/nom
 
 ## Mesurer les performances du PC
 

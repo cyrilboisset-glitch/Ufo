@@ -15,6 +15,7 @@ const Globe := preload("res://jeu/globe.gd")
 const Strategie := preload("res://jeu/strategie.gd")
 const CombatEcran := preload("res://jeu/combat_ecran.gd")
 
+const Matieres := preload("res://jeu/matieres.gd")
 const Materiaux := preload("res://scripts/vitrine/materiaux.gd")
 const VITRINE := "res://scenes/vitrine.tscn"
 
@@ -37,6 +38,7 @@ func _ready() -> void:
 	# Sur téléphone et web : textures plus petites et partagées, pour charger vite.
 	if OS.has_feature("mobile") or OS.has_feature("web"):
 		Materiaux.taille = 512
+		Matieres.petit = true
 		Materiaux.partage = true
 	# La scène de démonstration a pu changer le rendu 3D.
 	get_viewport().scaling_3d_scale = 1.0
