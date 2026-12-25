@@ -12,6 +12,8 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
+from banques import TEXTURES as PHOTOS  # textures photographiées : ne pas les écraser
+
 N = 512
 _Y, _X = np.mgrid[0:N, 0:N].astype(np.float32) / N
 
@@ -81,6 +83,8 @@ def melange(c1, c2, t):
 # --- Enregistrement ---------------------------------------------------------------
 
 def enregistrer(dossier, nom, couleur, hauteur, rugosite, metal=0.0, relief=6.0, creux=1.0, alpha=None):
+    if nom in PHOTOS:
+        return
     hauteur = hauteur.astype(np.float32)
     dx = (np.roll(hauteur, -1, 1) - np.roll(hauteur, 1, 1)) * 0.5 * relief * N / 512.0
     dy = (np.roll(hauteur, -1, 0) - np.roll(hauteur, 1, 0)) * 0.5 * relief * N / 512.0

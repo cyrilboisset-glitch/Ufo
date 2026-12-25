@@ -158,7 +158,7 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 				_boite(n, Vector3(0.12, 2.0, 0.12), jaune, Vector3(x, 1.0, z))
 			_boite(n, Vector3(0.1, 0.1, 4.1), jaune, Vector3(x, 1.9, 0))
 		_texte(centre + Vector3(0, 2.6, 0), "%s\ntravaux : %d j" % [def["nom"], salle["reste"]], AMBRE, 56)
-		Decors.poser(n, "caisse_bois", Vector3(-1.2, 0, -0.4), 0.4)
+		Decors.poser(n, "pile_caisses", Vector3(-1.2, 0, -0.4), 0.4)
 		Decors.poser(n, "debris", Vector3(0.6, 0.02, 0.9), 1.0, 1.6)
 		_habiter(centre, 2, Color(0.75, 0.55, 0.1))
 		return
@@ -192,7 +192,7 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 						_boite(n, Vector3(0.08, 0.75, 0.9), metal, Vector3(cote * 1.7 + x, 0.38, z))
 					_boite(n, Vector3(1.66, 0.16, 0.78), Matieres.materiau("tissu_bleu"), Vector3(cote * 1.7, 0.45, z))
 					_boite(n, Vector3(0.4, 0.12, 0.6), Matieres.materiau("tissu"), Vector3(cote * 2.3, 0.57, z))
-			Decors.poser(n, "caisse_metal", Vector3(0, 0, -2.2))
+			Decors.poser(n, "barils", Vector3(0, 0, -2.2))
 			_habiter(centre, mini(5, ceili(campagne.s["soldats"].size() / 4.0)), Color(0.19, 0.24, 0.2), true)
 		"laboratoire":
 			for i in 3:
@@ -233,15 +233,15 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 			haut.rotation.z = 0.14
 			_boite(n, Vector3(0.12, 0.34, 0.12), metal, Vector3(0.26, 1.6, -1.4))
 			Decors.poser(n, "epave", Vector3(1.4, 0, 1.1), 0.7)
-			Decors.poser(n, "caisse_metal", Vector3(-2.0, 0, 1.6), 1.6)
+			Decors.poser(n, "barils", Vector3(-2.0, 0, 1.6), 1.6)
 			_habiter(centre, mini(4, ceili(campagne.s["ingenieurs"] / 7.0)), Color(0.85, 0.5, 0.1))
 		"entrepot":
 			for i in 9:
 				var p := Vector3(-1.9 + (i % 3) * 1.9, 0, -1.9 + (i / 3) * 1.35)
-				var quoi: String = ["caisse_bois", "caisse_metal", "caisse_bois", "cuve", "caisse_metal"][rng.randi() % 5]
+				var quoi: String = ["pile_caisses", "barils", "pile_caisses", "cuve", "barils"][rng.randi() % 5]
 				Decors.poser(n, quoi, p, rng.randf_range(-0.3, 0.3), rng.randf_range(0.85, 1.05) * (0.75 if quoi == "cuve" else 1.0))
-				if rng.randf() < 0.3 and quoi == "caisse_bois":
-					Decors.poser(n, "caisse_metal", p + Vector3(0, 0.88, 0), rng.randf(), 0.75)
+				if rng.randf() < 0.3 and quoi == "pile_caisses":
+					Decors.poser(n, "barils", p + Vector3(0, 0.9, 0), rng.randf(), 0.6)
 			_habiter(centre, 1, Color(0.3, 0.3, 0.35))
 		"hangar":
 			var rang := 0
@@ -307,7 +307,7 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 		"tourelle":
 			_boite(n, Vector3(2.4, 0.3, 2.4), Matieres.materiau("beton"), Vector3(0, 0.15, 0))
 			Decors.poser(n, "tourelle", Vector3(0, 0.3, 0), PI, 1.6)
-			Decors.poser(n, "caisse_metal", Vector3(-2.0, 0, -1.8), 0.5)
+			Decors.poser(n, "barils", Vector3(-2.0, 0, -1.8), 0.5)
 
 
 ## Rochers autour de la base, pour qu'elle ne flotte pas dans le vide.

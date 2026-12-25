@@ -177,10 +177,20 @@ func _creer_ambiance() -> void:
 	_env.sky = Sky.new()
 	_env.sky.sky_material = ciel
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	# Un ciel photographié, s'il existe, éclaire et se reflète à la place du ciel calculé.
+	var photo := Matieres.ciel(String(combat.e["biome"]))
+	if photo:
+		var panorama := PanoramaSkyMaterial.new()
+		panorama.panorama = photo
+		_env.sky.sky_material = panorama
+		_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	if nuit:
-		# Nuit lisible : une lumière bleutée uniforme en plus de la lune.
-		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		# Nuit lisible : une lumière bleutée uniforme en plus de la lune et du ciel.
 		_env.ambient_light_color = Color(biome["lumiere"]).lerp(Color(0.4, 0.5, 0.75), 0.6).darkened(0.3)
+		if photo:
+			_env.ambient_light_sky_contribution = 0.45
+		else:
+			_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	_env.glow_intensity = 0.7
 	_env.glow_bloom = 0.04

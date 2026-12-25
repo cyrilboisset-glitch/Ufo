@@ -33,9 +33,16 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Godot 4.8 stable, GDScript typé, Forward+ ; niveau Bas en Compatibilité (second lancement).
 - Niveaux de qualité dans `data/qualite.json`.
 - `preload` plutôt que `class_name` : le projet se lance sans étape d'import préalable.
-- Aucune ressource externe : modèles, textures, sons et musiques sont générés par code (les
-  sites de ressources CC0 n'ont pas été utilisés). Seule exception : une police de symboles tirée
-  de DejaVu (`polices/`), car le web et Android n'ont pas ces signes.
+- Ressources externes : textures photographiées, ciels HDRI et quelques objets scannés de
+  Poly Haven (CC0, auteurs dans `CREDITS.md`), depuis le 2026-12-25. Le reste (personnages,
+  Arrivants, la plupart des décors, sons, musiques) est généré par code. Police de symboles
+  tirée de DejaVu (`polices/`), car le web et Android n'ont pas ces signes.
+- `outils/banques.py` télécharge et prépare (teintes recalées sur les anciennes textures pour
+  garder l'éclairage) ; `outils/modeles/photo.py` assemble et allège les modèles scannés.
+  Surfaces `photo_<nom>` → textures `textures/p_<nom>_{a,n,o}.img`. `matieres.py` n'écrase pas
+  les textures photographiées.
+- Essayés puis écartés : les touffes d'herbe scannées, invisibles à l'échelle du jeu.
+- L'environnement cloud « ufo » autorise api.polyhaven.com et dl.polyhaven.org.
 - Modèles : `outils/modeles/*.py` (Blender en module Python `bpy`) → fichiers glTF →
   `outils/convertir.gd` → `modeles/*.scn`. La couleur de sommet porte l'ombrage ambiant ; le nom
   de chaque surface désigne sa matière (`jeu/matieres.gd`). Repère : y en haut, -z devant.

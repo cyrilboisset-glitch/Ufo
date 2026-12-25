@@ -52,6 +52,12 @@ Voir la mise en page d'un téléphone sur ordinateur : `godot --path . ++ --tact
 Les fichiers de `textures/` et `modeles/` sont dans le dépôt : rien à refaire pour jouer.
 
     python3 outils/matieres.py textures              # il faut NumPy et Pillow
+    # Ressources photographiées (Poly Haven, CC0), gardées dans un cache hors du dépôt :
+    python3 -I outils/banques.py /tmp/cache textures
+    python3 -I outils/banques.py /tmp/cache ciels
+    python3 -I outils/banques.py /tmp/cache modeles
+    python -I outils/modeles/photo.py /tmp/cache /tmp/glb   # Python avec le module bpy
+    godot --headless --path . -s outils/convertir.gd -- /tmp/glb
     python outils/modeles/generer.py /tmp/glb        # Python avec le module bpy (Blender)
     godot --headless --path . -s outils/convertir.gd -- /tmp/glb
 

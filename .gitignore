@@ -2,3 +2,4 @@
 godot/
 resultats/
 build/
+__pycache__/

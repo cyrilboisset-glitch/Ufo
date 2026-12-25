@@ -32,6 +32,11 @@ const DEFINITIONS := {
 	"peint_bleu": ["metal", Color(0.12, 0.27, 0.55), 1.8, 0.7, 0.4, 0.6],
 	"peint_jaune": ["metal", Color(0.95, 0.66, 0.08), 1.6, 0.8, 0.3, 0.6],
 	"peint_vert": ["metal", Color(0.27, 0.36, 0.24), 1.6, 0.9, 0.3, 0.8],
+	"auto_gris": ["metal", Color(0.36, 0.38, 0.42), 2.0, 0.6, 0.7, 0.25],
+	"auto_noir": ["metal", Color(0.07, 0.075, 0.09), 2.0, 0.55, 0.6, 0.25],
+	"auto_blanc": ["metal", Color(0.70, 0.71, 0.72), 2.0, 0.6, 0.3, 0.25],
+	"auto_bleu": ["metal", Color(0.08, 0.16, 0.32), 2.0, 0.55, 0.6, 0.25],
+	"auto_rouge": ["metal", Color(0.36, 0.05, 0.04), 2.0, 0.55, 0.5, 0.25],
 	"rouille": ["rouille", Color(1, 1, 1), 1.6, 1.0, 0.6, 1.0],
 	"tole": ["tole", Color(1.1, 1.1, 1.1), 2.0, 1.0, 1.0, 1.0],
 	"caoutchouc": ["tissu", Color(0.05, 0.05, 0.055), 0.8, 0.9, 0.0, 0.4],
@@ -57,6 +62,9 @@ const LUMINEUX := {
 	"cristal": [Color(0.35, 0.8, 1.0), 1.4],
 }
 
+## Matières des modèles scannés (surfaces « photo_… ») ; celles-ci sont découpées.
+const DECOUPES: Array[String] = ["fougere"]
+
 static var petit := false # mobile et web : textures réduites
 static var _textures := {}
 static var _materiaux := {}
@@ -77,6 +85,17 @@ static func texture(nom: String) -> ImageTexture:
 		i.generate_mipmaps(nom.ends_with("_n"))
 		_textures[nom] = ImageTexture.create_from_image(i)
 	return _textures[nom]
+
+
+## Ciel photographié d'un biome (256 × 128, demi-flottants compressés), ou rien.
+static func ciel(biome: String) -> Texture2D:
+	var chemin := "res://textures/ciel_%s.img" % biome
+	if not FileAccess.file_exists(chemin):
+		return null
+	var donnees := FileAccess.get_file_as_bytes(chemin).decompress(256 * 128 * 6, FileAccess.COMPRESSION_DEFLATE)
+	var i := Image.create_from_data(256, 128, false, Image.FORMAT_RGBH, donnees)
+	i.generate_mipmaps()
+	return ImageTexture.create_from_image(i)
 
 
 ## Tableaux de textures du sol : couleur, relief, rugosité.
@@ -102,11 +121,39 @@ static func materiau(nom: String) -> Material:
 
 
 static func connait(nom: String) -> bool:
-	return DEFINITIONS.has(nom) or LUMINEUX.has(nom) or nom in ["vitre", "glacon", "sapin", "feuillage", "palme", "douille",
+	return nom.begins_with("photo_") or DEFINITIONS.has(nom) or LUMINEUX.has(nom) \
+		or nom in ["vitre", "vitrage", "glacon", "sapin", "feuillage", "palme", "douille",
 		"brin", "brin_sec"]
 
 
+## Matière photographiée d'un modèle scanné : textures posées selon ses UV.
+static func _photo(cle: String) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = texture("p_%s_a" % cle)
+	m.normal_enabled = true
+	m.normal_texture = texture("p_%s_n" % cle)
+	var orm := texture("p_%s_o" % cle)
+	m.ao_enabled = true
+	m.ao_texture = orm
+	m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	m.roughness_texture = orm
+	m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	if cle.begins_with("baril"):
+		m.metallic = 1.0
+		m.metallic_texture = orm
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+	if cle in DECOUPES:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.4
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.backlight_enabled = true
+		m.backlight = Color(0.2, 0.24, 0.12)
+	return m
+
+
 static func _creer(nom: String) -> Material:
+	if nom.begins_with("photo_"):
+		return _photo(nom.trim_prefix("photo_"))
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if LUMINEUX.has(nom):
@@ -118,6 +165,11 @@ static func _creer(nom: String) -> Material:
 		m.vertex_color_use_as_albedo = false
 		return m
 	match nom:
+		"vitrage": # vitres de voiture : sombres et brillantes, sans transparence
+			m.albedo_color = Color(0.03, 0.045, 0.07)
+			m.roughness = 0.06
+			m.metallic = 0.6
+			return m
 		"vitre":
 			m.albedo_color = Color(0.35, 0.48, 0.65, 0.3)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -153,8 +205,8 @@ static func _creer(nom: String) -> Material:
 			m.backlight = Color(0.15, 0.22, 0.1)
 			return m
 		"brin", "brin_sec":
-			m.albedo_color = Color(0.27, 0.34, 0.14) if nom == "brin" else Color(0.55, 0.45, 0.24)
-			m.roughness = 0.9
+			m.albedo_color = Color(0.3, 0.38, 0.15) if nom == "brin" else Color(0.62, 0.50, 0.27)
+			m.roughness = 0.85
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			return m
 		"douille":

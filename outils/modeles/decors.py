@@ -7,7 +7,7 @@ import random
 
 from mathutils import Vector
 
-from forge import (TAU, Modele, boite, bruiter, colonne, cylindre, ellipsoide, placer, subdiviser,
+from forge import (TAU, Modele, boite, bruiter, colonne, cylindre, ellipsoide, loft, orienter, placer, subdiviser,
                    tore, tube, vec)
 
 C = 1.5
@@ -146,29 +146,6 @@ def palmier():
     return m
 
 
-def buisson():
-    m = Modele("buisson")
-    rng = random.Random(21)
-    for _ in range(14):
-        a, b = rng.random() * TAU, rng.uniform(0.1, 1.2)
-        d = vec(math.cos(a) * math.cos(b), math.sin(b), math.sin(a) * math.cos(b))
-        carte(m, "feuillage", d * 0.05, d * 0.42, 0.34, 0.1, 1, rng.uniform(0.7, 1.0))
-    return m
-
-
-def touffe():
-    m = Modele("touffe")
-    rng = random.Random(31)
-    for _ in range(22):
-        a, r = rng.random() * TAU, rng.random() * 0.12
-        x, z = math.cos(a) * r, math.sin(a) * r
-        h = rng.uniform(0.09, 0.26)
-        dx, dz = x * rng.uniform(0.5, 1.6), z * rng.uniform(0.5, 1.6)
-        sommets = [vec(x - 0.008, 0, z), vec(x + 0.008, 0, z), vec(x + dx, h, z + dz)]
-        m.ajouter("brin", (sommets, [(0, 1, 2)]), lisse=False, teinte=rng.uniform(0.65, 1.15))
-    return m
-
-
 # --- Roches et reliefs -------------------------------------------------------------
 
 def _roc(m, centre, rayons, graine, matiere="roche", rot=0.0):
@@ -176,6 +153,33 @@ def _roc(m, centre, rayons, graine, matiere="roche", rot=0.0):
     forme = bruiter(forme, max(rayons) * 0.36, 2.4 / max(rayons), graine)
     forme = bruiter(forme, max(rayons) * 0.10, 8.0 / max(rayons), graine + 1)
     m.ajouter(matiere, placer(forme, centre, (0, rot, 0)), lisse=True)
+
+
+def _herbe(nom, graine, brins, hauteur, large):
+    m = Modele(nom)
+    rng = random.Random(graine)
+    for _ in range(brins):
+        a, r = rng.random() * TAU, math.sqrt(rng.random()) * large
+        pied = vec(math.cos(a) * r, 0, math.sin(a) * r)
+        h = rng.uniform(0.55, 1.0) * hauteur
+        penche = vec(math.cos(a), 0, math.sin(a)) * rng.uniform(0.25, 0.8) * h
+        travers = vec(-math.sin(a), 0, math.cos(a)) * rng.uniform(0.009, 0.015)
+        sommets = []
+        for k, epaisseur in ((0.0, 1.0), (0.45, 0.85), (0.8, 0.55)):
+            milieu = pied + vec(penche.x * k * k, h * (k * 1.25 - k * k * 0.25), penche.z * k * k)
+            sommets += [milieu - travers * epaisseur, milieu + travers * epaisseur]
+        sommets.append(pied + vec(penche.x, h, penche.z))
+        m.ajouter("brin", (sommets, [(0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 6)]), lisse=False,
+                  teinte=rng.uniform(0.75, 1.2))
+    return m
+
+
+def touffe():
+    return _herbe("touffe", 31, 30, 0.27, 0.13)
+
+
+def touffe_haute():
+    return _herbe("touffe_haute", 33, 22, 0.4, 0.1)
 
 
 def rocher_1():
@@ -208,15 +212,6 @@ def falaise():
     _roc(m, (0, 1.6, 0), (3.2, 3.4, 2.6), 21)
     _roc(m, (2.4, 0.8, 0.8), (1.9, 2.2, 1.7), 22)
     _roc(m, (-2.2, 0.6, -0.6), (1.7, 1.5, 1.9), 23)
-    return m
-
-
-def cailloux():
-    m = Modele("cailloux")
-    rng = random.Random(41)
-    for i in range(6):
-        r = rng.uniform(0.025, 0.09)
-        _roc(m, (rng.uniform(-0.4, 0.4), r * 0.4, rng.uniform(-0.4, 0.4)), (r, r * 0.7, r * rng.uniform(0.7, 1.3)), 40 + i)
     return m
 
 
@@ -604,40 +599,6 @@ def porte_metal():
 
 # --- Obstacles ----------------------------------------------------------------------
 
-def caisse_bois():
-    m = Modele("caisse_bois")
-    t, h = 0.94, 0.86
-    m.ajouter("planches", boite((t - 0.08, h - 0.08, t - 0.08), (0, h / 2, 0), 0.01, 1), teinte=0.9)
-    b = 0.085
-    for x in (-1, 1):
-        for z in (-1, 1):
-            m.ajouter("bois", boite((b, h, b), (x * (t - b) / 2, h / 2, z * (t - b) / 2), 0.012))
-    for y in (b / 2, h - b / 2):
-        for s in (-1, 1):
-            m.ajouter("bois", boite((t, b, b), (0, y, s * (t - b) / 2), 0.012))
-            m.ajouter("bois", boite((b, b, t), (s * (t - b) / 2, y, 0), 0.012))
-    diag = math.atan2(h - 2 * b, t - 2 * b)
-    long_ = math.hypot(t - 2 * b, h - 2 * b)
-    for s in (-1, 1):
-        m.ajouter("bois", boite((long_, b * 0.8, 0.03), (0, h / 2, s * (t / 2 - 0.028)), 0.006, 1, (0, 0, diag * s)))
-        m.ajouter("bois", boite((0.03, b * 0.8, long_), (s * (t / 2 - 0.028), h / 2, 0), 0.006, 1, (diag * s, 0, 0)))
-    return m
-
-
-def caisse_metal():
-    m = Modele("caisse_metal")
-    m.ajouter("peint_vert", boite((1.02, 0.6, 0.72), (0, 0.33, 0), 0.05))
-    m.ajouter("peint_vert", boite((1.06, 0.14, 0.76), (0, 0.72, 0), 0.04))
-    for x in (-0.36, 0.36):
-        m.ajouter("acier_sombre", boite((0.08, 0.82, 0.79), (x, 0.41, 0), 0.015))
-    for x in (-0.14, 0.14):
-        m.ajouter("acier", boite((0.07, 0.12, 0.03), (x, 0.63, -0.39), 0.01))
-    m.ajouter("peint_jaune", boite((0.3, 0.14, 0.008), (0, 0.36, -0.365), 0.002))
-    m.ajouter("peint_vert", boite((0.5, 0.3, 0.45), (0.14, 0.94, 0.04), 0.035, rot=(0, 0.3, 0)))
-    m.ajouter("ecran", boite((0.12, 0.02, 0.008), (-0.2, 0.5, -0.366), 0.002))
-    return m
-
-
 def cuve():
     m = Modele("cuve")
     m.ajouter("peint_rouge", colonne([(0.12, 0.42, 0.42), (0.22, 0.54, 0.54), (1.38, 0.54, 0.54), (1.52, 0.44, 0.44),
@@ -656,43 +617,59 @@ def cuve():
 
 
 def voiture():
-    """Berline le long de x. La caisse (surface « carrosserie ») prend la couleur voulue en jeu."""
+    """Berline compacte le long de x. La surface « carrosserie » prend la couleur voulue en jeu."""
     m = Modele("voiture")
+    L, H = 1.17, 0.9 # allongement et abaissement de la caisse
 
-    def profil(pts, largeur, matiere, biseau=0.07):
-        """Extrude un profil (x, y) sur la largeur."""
-        n = len(pts)
-        sommets = [vec(x, y, -largeur / 2) for x, y in pts] + [vec(x, y, largeur / 2) for x, y in pts]
-        faces = [tuple(range(n))[::-1], tuple(range(n, 2 * n))]
-        faces += [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
-        import bmesh
-        bm = bmesh.new()
-        vs = [bm.verts.new(p) for p in sommets]
-        for f in faces:
-            bm.faces.new([vs[i] for i in f])
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        if biseau:
-            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=biseau, offset_type='OFFSET', segments=3, profile=0.6,
-                            affect='EDGES', clamp_overlap=True)
-        bm.verts.index_update()
-        forme = ([v.co.copy() for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces])
-        bm.free()
-        m.ajouter(matiere, forme)
+    def coque(matiere, stations, exposant):
+        """Peau tendue sur des couples : (x, y bas, y haut, demi-largeur bas, demi-largeur haut)."""
+        anneaux = []
+        for x, bas, haut, l_bas, l_haut in stations:
+            anneau = []
+            for i in range(18):
+                a = TAU * i / 18
+                c, sn = math.cos(a), math.sin(a)
+                u = math.copysign(abs(c) ** (2 / exposant), c)
+                v = math.copysign(abs(sn) ** (2 / exposant), sn)
+                k = (v + 1) / 2
+                y = bas + (haut - bas) * k
+                anneau.append(vec(x * L, y * H if y > 0.3 else y, u * (l_bas + (l_haut - l_bas) * k)))
+            anneaux.append(anneau)
+        m.ajouter(matiere, orienter(loft(anneaux)))
 
-    profil([(-0.72, 0.3), (0.72, 0.3), (0.73, 0.62), (0.66, 0.74), (0.34, 0.8), (-0.70, 0.83), (-0.74, 0.55)], 0.98,
-           "carrosserie")
-    profil([(-0.55, 0.8), (0.30, 0.8), (0.08, 1.15), (-0.38, 1.17)], 0.88, "vitre", 0.04)
-    profil([(-0.40, 1.14), (0.10, 1.13), (0.07, 1.20), (-0.37, 1.22)], 0.9, "carrosserie", 0.025)
-    for x in (-0.47, 0.46):
+    # Caisse : capot plongeant, flancs bombés, hayon court.
+    coque("carrosserie", [(-0.765, 0.36, 0.66, 0.36, 0.34), (-0.74, 0.27, 0.80, 0.47, 0.43),
+                          (-0.62, 0.23, 0.84, 0.51, 0.47), (-0.25, 0.22, 0.83, 0.52, 0.48),
+                          (0.22, 0.22, 0.80, 0.52, 0.48), (0.48, 0.23, 0.72, 0.51, 0.47),
+                          (0.68, 0.25, 0.64, 0.48, 0.43), (0.77, 0.31, 0.53, 0.38, 0.34)], 4.5)
+    # Vitrage : pare-brise incliné, lunette fuyante.
+    coque("vitrage", [(-0.68, 0.78, 0.86, 0.44, 0.40), (-0.52, 0.78, 1.10, 0.47, 0.36),
+                    (-0.30, 0.78, 1.18, 0.48, 0.37), (0.02, 0.78, 1.17, 0.48, 0.37),
+                    (0.20, 0.78, 1.02, 0.47, 0.38), (0.40, 0.74, 0.82, 0.45, 0.42)], 5.0)
+    # Toit, montants et rétroviseurs.
+    coque("carrosserie", [(-0.50, 1.085, 1.125, 0.34, 0.31), (-0.30, 1.155, 1.215, 0.39, 0.34),
+                          (0.00, 1.15, 1.205, 0.39, 0.34), (0.10, 1.11, 1.15, 0.36, 0.33)], 3.0)
+    for z in (-1, 1):
+        m.ajouter("carrosserie", tube([(-0.17 * L, 0.8 * H, z * 0.485), (-0.17 * L, 1.17 * H, z * 0.37)], 0.028, 6))
+        m.ajouter("carrosserie", tube([(0.36 * L, 0.8 * H, z * 0.455), (0.06 * L, 1.17 * H, z * 0.365)], 0.024, 6))
+        m.ajouter("carrosserie", ellipsoide((0.05, 0.045, 0.07), (0.33 * L, 0.87 * H, z * 0.55), 8, 5))
+        m.ajouter("acier_sombre", tube([(0.33 * L, 0.84 * H, z * 0.46), (0.33 * L, 0.86 * H, z * 0.53)], 0.014, 6))
+        # Joint de portière et poignée.
+        m.ajouter("acier_sombre", boite((0.01, 0.46, 0.01), (-0.17 * L, 0.55 * H, z * 0.522), 0.002, 1))
+        m.ajouter("acier", boite((0.09, 0.022, 0.014), (-0.06 * L, 0.7 * H, z * 0.518), 0.004, 1))
+    for x in (-0.56, 0.56):
         for z in (-0.47, 0.47):
-            m.ajouter("caoutchouc", cylindre(0.21, 0.21, 0.17, (x, 0.21, z), 20, rot=COUCHE_Z, biseau=0.04))
-            m.ajouter("acier", cylindre(0.11, 0.11, 0.185, (x, 0.21, z), 14, rot=COUCHE_Z, biseau=0.02))
-            m.ajouter("caoutchouc", tore(0.245, 0.035, (x, 0.23, z * 1.04), 20, 6, rot=COUCHE_Z, arc=math.pi))
-    for z in (-0.32, 0.32):
-        m.ajouter("lampe", boite((0.035, 0.09, 0.18), (0.725, 0.56, z), 0.012))
-        m.ajouter("voyant_rouge", boite((0.035, 0.08, 0.17), (-0.738, 0.64, z), 0.012))
-    m.ajouter("acier_sombre", boite((0.12, 0.14, 1.0), (0.69, 0.38, 0), 0.035))
-    m.ajouter("acier_sombre", boite((0.12, 0.14, 1.0), (-0.70, 0.38, 0), 0.035))
+            m.ajouter("caoutchouc", cylindre(0.225, 0.225, 0.17, (x, 0.225, z), 16, rot=COUCHE_Z, biseau=0.04))
+            m.ajouter("acier", cylindre(0.13, 0.13, 0.182, (x, 0.225, z), 12, rot=COUCHE_Z, biseau=0.012))
+            m.ajouter("acier_sombre", cylindre(0.05, 0.05, 0.19, (x, 0.225, z), 8, rot=COUCHE_Z, biseau=0))
+            m.ajouter("acier_sombre", tore(0.262, 0.03, (x, 0.235, z * 1.07), 14, 5, rot=COUCHE_Z, arc=math.pi))
+    for z in (-0.25, 0.25):
+        m.ajouter("lampe", ellipsoide((0.025, 0.038, 0.09), (0.762 * L, 0.50 * H, z), 8, 5))
+        m.ajouter("voyant_rouge", boite((0.02, 0.06, 0.16), (-0.758 * L, 0.66 * H, z), 0.008, 1))
+    m.ajouter("acier_sombre", boite((0.03, 0.08, 0.22), (0.768 * L, 0.43 * H, 0), 0.01, 1))
+    m.ajouter("acier_sombre", boite((0.11, 0.13, 0.86), (0.70 * L, 0.32, 0), 0.05))
+    m.ajouter("acier_sombre", boite((0.11, 0.13, 0.9), (-0.71 * L, 0.33, 0), 0.05))
+    m.ajouter("acier_sombre", boite((0.66, 0.09, 1.02), (0, 0.24, 0), 0.03))
     return m
 
 
@@ -1068,10 +1045,10 @@ def gerfaut():
     return _chasseur("gerfaut", 2.8, True)
 
 
-TOUS = [sapin_1, sapin_2, sapin_neige, feuillu, arbre_mort, palmier, buisson, touffe,
-        rocher_1, rocher_2, bloc_rocheux, falaise, cailloux, neige_tas, debris, champignons, cristaux, cristal_geant,
+TOUS = [sapin_1, sapin_2, sapin_neige, feuillu, arbre_mort, palmier, touffe, touffe_haute,
+        rocher_1, rocher_2, bloc_rocheux, falaise, neige_tas, debris, champignons, cristaux, cristal_geant,
         spire, neige_poteau, neige_bras, encadrement_bois, encadrement_pierre, encadrement_metal, porte_bois, porte_metal,
-        caisse_bois, caisse_metal, cuve, voiture, conteneur, armoire, cloture_bois, cloture_metal, lampadaire,
+        cuve, voiture, conteneur, armoire, cloture_bois, cloture_metal, lampadaire,
         escalier_bois, escalier_metal, massif, noyau, coeur_fosse, epave, console, organe_1, organe_2, bloc_glace, tourelle,
         immeuble_1, immeuble_2, chalet, reservoir, albatros, faucon, gerfaut] + FABRIQUES_MURS
 

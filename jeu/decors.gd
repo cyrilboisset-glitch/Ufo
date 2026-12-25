@@ -20,6 +20,7 @@ const STYLES := {
 	"base": ["beton", "encadrement_metal", "porte_metal"],
 }
 const CARROSSERIES: Array[String] = ["peint_rouge", "peint_bleu", "peint_blanc", "peint_jaune", "peint_vert"]
+const AUTOS: Array[String] = ["auto_gris", "auto_noir", "auto_blanc", "auto_bleu", "auto_rouge"]
 
 static var _maillages := {}
 static var fenetres_eclairees := 0 # lueurs déjà posées sur la carte en cours
@@ -61,6 +62,13 @@ static func poser(parent: Node3D, nom: String, position_: Vector3 = Vector3.ZERO
 	m.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 	parent.add_child(m)
 	return m
+
+
+## Rocher d'une case (« 1 », « 2 » ou « bloc ») : scanné, sauf la glace de la Fosse.
+static func _roche(taille: String, biome: String) -> String:
+	if biome == "fosse":
+		return "bloc_rocheux" if taille == "bloc" else "rocher_" + taille
+	return ("roc_sable_" if biome == "desert" else "roc_") + taille
 
 
 # --- Objets des cases ---------------------------------------------------------------
@@ -116,11 +124,7 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 	var style: Array = STYLES.get(biome, STYLES["base"])
 	var enneige := biome in ["village", "fosse"]
 	var bois := biome in ["village", "foret", "desert", "ville"]
-	var roc := {}
-	if biome == "desert":
-		roc = {"roche": "roche_rouge"}
-	elif biome == "fosse":
-		roc = {"roche": "glace"}
+	var roc := {"roche": "glace"} if biome == "fosse" else {}
 	var quart := rng.randi() % 4 * PI / 2.0
 	var libre := rng.randf() * TAU
 	match o:
@@ -155,13 +159,13 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 				battant.rotation.y = PI / 2.0
 		Carte.Obj.CAISSE:
 			var metal := rng.randf() < (0.75 if biome in ["base", "industriel", "nid", "fosse"] else 0.2)
-			poser(n, "caisse_metal" if metal else "caisse_bois", Vector3.ZERO, quart + rng.randf_range(-0.22, 0.22),
+			poser(n, "barils" if metal else "pile_caisses", Vector3.ZERO, quart + rng.randf_range(-0.22, 0.22),
 				rng.randf_range(0.95, 1.08))
 		Carte.Obj.GROS:
 			match biome:
 				"ville":
 					poser(n, "voiture", Vector3.ZERO, quart, 1.02,
-						{"carrosserie": CARROSSERIES[rng.randi() % CARROSSERIES.size()]})
+						{"carrosserie": AUTOS[rng.randi() % AUTOS.size()]})
 				"industriel":
 					poser(n, "conteneur", Vector3.ZERO, quart,
 						1.0, {"carrosserie": CARROSSERIES[rng.randi() % CARROSSERIES.size()]})
@@ -170,7 +174,7 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 				"nid":
 					poser(n, "organe_1" if rng.randf() < 0.5 else "organe_2", Vector3.ZERO, libre, 1.2)
 				_:
-					poser(n, "bloc_rocheux", Vector3.ZERO, libre, rng.randf_range(0.92, 1.05), roc)
+					poser(n, _roche("bloc", biome), Vector3.ZERO, libre, rng.randf_range(0.92, 1.05), roc)
 					if biome == "village":
 						poser(n, "neige_tas", Vector3(0, 1.62, 0), libre, 0.9)
 		Carte.Obj.ARBRE:
@@ -192,7 +196,7 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 					taille *= 0.75
 			poser(n, arbre, Vector3.ZERO, libre, taille)
 		Carte.Obj.ROCHER:
-			poser(n, "rocher_1" if rng.randf() < 0.5 else "rocher_2", Vector3.ZERO, libre, rng.randf_range(0.9, 1.1), roc)
+			poser(n, _roche("1" if rng.randf() < 0.5 else "2", biome), Vector3.ZERO, libre, rng.randf_range(0.9, 1.1), roc)
 			if biome == "village":
 				poser(n, "neige_tas", Vector3(0, 0.62, 0), libre, 0.75)
 		Carte.Obj.CLOTURE:
@@ -228,11 +232,11 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 static func _details(sol: int, biome: String) -> Array:
 	match sol:
 		1:
-			return [["touffe", 0.75, 4, {}], ["cailloux", 0.14, 1, {}], ["buisson", 0.05, 1, {}]]
+			return [["touffe", 0.7, 3, {}], ["touffe_haute", 0.25, 1, {}], ["cailloux_p", 0.14, 1, {}], ["fougere", 0.06, 1, {}]]
 		2:
-			return [["neige_tas", 0.06, 1, {}], ["cailloux", 0.03, 1, {}], ["touffe", 0.1, 2, {"brin": "brin_sec"}]]
+			return [["neige_tas", 0.06, 1, {}], ["cailloux_p", 0.03, 1, {}], ["touffe", 0.1, 1, {"brin": "brin_sec"}]]
 		3:
-			return [["cailloux", 0.18, 1, {"roche": "roche_rouge"}], ["touffe", 0.08, 3, {"brin": "brin_sec"}]]
+			return [["cailloux_sable", 0.18, 1, {}], ["touffe", 0.08, 2, {"brin": "brin_sec"}]]
 		4, 9:
 			return [["debris", 0.09 if biome != "base" else 0.02, 1, {}]]
 		7:
@@ -295,24 +299,30 @@ static func _horizon(biome: String) -> Array:
 	match biome:
 		"village":
 			return [["chalet", 7, 6.0, 20.0, 0.9, 1.1, {}], ["sapin_neige", 170, 3.5, 31.0, 0.9, 1.7, {}],
-				["rocher_1", 26, 2.0, 20.0, 0.8, 2.2, {}], ["neige_tas", 60, 0.8, 16.0, 1.0, 2.4, {}],
+				["roc_1", 26, 2.0, 20.0, 0.8, 2.2, {}], ["neige_tas", 60, 0.8, 16.0, 1.0, 2.4, {}],
 				["falaise", 14, 22.0, 31.0, 1.4, 2.6, {}]]
 		"foret":
 			return [["sapin_1", 160, 3.5, 31.0, 0.9, 1.7, {}], ["sapin_2", 110, 3.0, 30.0, 0.9, 1.5, {}],
-				["feuillu", 45, 4.0, 30.0, 0.9, 1.4, {}], ["rocher_2", 30, 1.5, 20.0, 0.8, 2.0, {}],
-				["buisson", 140, 0.8, 18.0, 0.9, 1.8, {}], ["touffe", 500, 0.4, 12.0, 0.9, 1.6, {}]]
+				["feuillu", 45, 4.0, 30.0, 0.9, 1.4, {}], ["roc_2", 30, 1.5, 20.0, 0.8, 2.0, {}],
+				["souche", 22, 1.0, 16.0, 0.9, 1.4, {}], ["tronc", 14, 1.5, 18.0, 0.8, 1.3, {}],
+				["fougere", 150, 0.6, 18.0, 0.8, 1.6, {}], ["touffe", 500, 0.4, 12.0, 0.9, 1.6, {}],
+				["touffe_haute", 160, 0.4, 14.0, 0.9, 1.5, {}]]
 		"desert":
 			var rouge := {"roche": "roche_rouge"}
-			return [["rocher_1", 55, 1.5, 24.0, 0.8, 2.6, rouge], ["bloc_rocheux", 26, 4.0, 30.0, 1.0, 2.6, rouge],
+			return [["roc_sable_1", 55, 1.5, 24.0, 0.8, 2.6, {}], ["roc_sable_bloc", 26, 4.0, 30.0, 1.0, 2.6, {}],
 				["falaise", 18, 20.0, 31.0, 1.2, 2.8, rouge], ["palmier", 16, 4.0, 22.0, 0.9, 1.2, {}],
-				["cailloux", 130, 0.5, 18.0, 1.0, 2.2, rouge], ["touffe", 90, 0.5, 16.0, 1.0, 1.8, {"brin": "brin_sec"}]]
+				["cailloux_sable", 130, 0.5, 18.0, 1.0, 2.2, {}], ["touffe", 90, 0.5, 16.0, 1.0, 1.8, {"brin": "brin_sec"}]]
 		"ville":
 			return [["immeuble_1", 24, 7.0, 24.0, 0.95, 1.25, {}], ["immeuble_2", 18, 12.0, 31.0, 0.95, 1.3, {}],
-				["voiture", 14, 2.0, 7.0, 1.0, 1.05, {"carrosserie": "peint_blanc"}],
-				["lampadaire", 14, 2.5, 6.0, 1.0, 1.1, {}], ["debris", 90, 0.5, 14.0, 1.0, 2.0, {}]]
+				["voiture", 8, 2.0, 7.0, 1.0, 1.05, {"carrosserie": "auto_gris"}],
+				["voiture", 6, 2.0, 7.0, 1.0, 1.05, {"carrosserie": "auto_noir"}],
+				["lampadaire", 14, 2.5, 6.0, 1.0, 1.1, {}], ["barriere", 30, 1.2, 9.0, 1.0, 1.1, {}],
+				["barils", 14, 2.0, 12.0, 0.9, 1.1, {}], ["debris", 90, 0.5, 14.0, 1.0, 2.0, {}]]
 		"industriel":
 			return [["reservoir", 12, 6.0, 26.0, 0.8, 1.4, {}], ["conteneur", 60, 4.0, 22.0, 1.0, 1.6, {"carrosserie": "rouille"}],
 				["immeuble_2", 10, 16.0, 31.0, 1.0, 1.3, {"brique": "tole"}], ["cuve", 24, 2.0, 12.0, 1.0, 1.5, {}],
+				["barils", 40, 1.0, 14.0, 0.9, 1.2, {}], ["pile_caisses", 30, 1.0, 14.0, 0.9, 1.3, {}],
+				["barriere", 24, 1.2, 10.0, 1.0, 1.1, {}],
 				["debris", 70, 0.5, 14.0, 1.0, 2.0, {}]]
 		"nid":
 			return [["spire", 90, 3.5, 31.0, 0.8, 2.4, {}], ["organe_1", 60, 1.5, 24.0, 0.8, 2.2, {}],
@@ -354,4 +364,7 @@ static func horizon(parent: Node3D, carte: Dictionary, biome: String, terrain: R
 				lacet = rng.randi() % 4 * PI / 2.0 + rng.randf_range(-0.06, 0.06)
 			var y: float = terrain.hauteur_dehors(x, z) - (0.3 if d[0] == "falaise" else 0.02)
 			places.append(Transform3D(Basis(Vector3.UP, lacet).scaled(Vector3.ONE * echelle), Vector3(x, y, z)))
-		_semer(parent, d[0], d[6], places, biome != "base")
+		# Le menu décor du lointain ne projette pas d'ombre : elle coûte plus qu'elle ne se voit.
+		var menu: bool = d[0] in ["debris", "barriere", "barils", "pile_caisses", "cailloux_sable", "touffe",
+			"touffe_haute", "fougere"]
+		_semer(parent, d[0], d[6], places, biome != "base" and not menu)
