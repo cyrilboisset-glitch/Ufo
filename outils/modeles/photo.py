@@ -17,7 +17,7 @@ from mathutils import Matrix, Vector
 # matière : ressource (voir outils/banques.py)
 RESSOURCES = {
     "caisse": "wooden_crate_02", "baril_a": "Barrel_02", "baril_b": "barrel_03",
-    "roc": "rock_moss_set_02",
+    "roc": "rock_moss_set_02", "roc_bloc": "boulder_01",
     "roc_sable": "namaqualand_boulder_02", "roc_sable_bloc": "namaqualand_boulder_04",
     "fougere": "fern_02",
     "souche": "tree_stump_01", "tronc": "dead_tree_trunk", "barriere": "concrete_road_barrier",
@@ -74,6 +74,9 @@ MODELES = {
                      p("baril_b", "barrel_03", (None, 0.84, None), (0.02, 0, 0.27), 1.0, 420)],
     "roc_1": rocher_1("roc", R[0], R[2], R[4]),
     "roc_2": rocher_2("roc", R[3], R[1], R[5]),
+    "roc_bloc": [p("roc_bloc", "boulder_01", (1.45, 2.05, 1.36), (0, -0.14, 0), 0.5, 2200),
+                 p("roc", R[1], (0.72, 0.8, 0.66), (0.46, -0.08, 0.38), 2.4, 600),
+                 p("roc", R[4], (0.56, 0.55, 0.6), (-0.52, -0.05, -0.32), 4.4, 350)],
     "roc_sable_1": rocher_1("roc_sable", *[""] * 3),
     "roc_sable_2": rocher_2("roc_sable", *[""] * 3),
     "roc_sable_bloc": bloc("roc_sable_bloc", *[""] * 3),

@@ -80,6 +80,7 @@ Globe (`bmng.jpg` du paquet `basemap-data`, `cities1000.json` du paquet `geoname
     godot --headless --path . -s tests/test_phase0.gd
     godot --headless --path . -s tests/test_combat.gd
     godot --headless --path . -s tests/test_campagne.gd
+    godot --headless --path . -s tests/test_ressources.gd   # modèles et textures tous présents
     # Une campagne entière jouée par le programme (10 à 20 minutes) :
     godot --headless --path . -s tests/partie_complete.gd -- veteran 2
     # Essais de l'interface réelle, avec captures (il faut un écran ou xvfb) :

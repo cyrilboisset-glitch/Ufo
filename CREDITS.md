@@ -45,6 +45,7 @@ deux barils sont repeints, les modèles sont allégés.
 | Barrel_02 | Jorge Camacho | barils |
 | barrel_03 | Serhii Khromov | barils |
 | rock_moss_set_02 | Kless Gyzen | rochers, cailloux |
+| boulder_01 | Rico Cilliers | gros rochers |
 | street_lamp_01 | Josh Dean | réverbères |
 | old_military_crate | Jack Mavar | caisses militaires |
 | metal_jerrycan | Sean Buckley | jerricans |

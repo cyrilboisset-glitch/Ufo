@@ -56,6 +56,8 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   la NASA trouvées dans d'autres paquets sont écartées : origine non prouvée.
 - Interface : thème dans `jeu/ui.gd`, icônes au trait dans `jeu/icones.gd`, police Barlow (OFL).
   Le nom d'une unité ne s'affiche que si elle est choisie ou survolée.
+- Les noms de modèles sont parfois composés dans le code (`"roc_" + taille`) : avant de supprimer
+  un fichier de `modeles/` ou `textures/`, lancer `tests/test_ressources.gd`.
 - Quitter : toujours passer par `scripts/fermeture.gd`. Godot 4.8 se bloque sinon quand des
   matières sont encore en préparation (constaté 6 fois sur 6 juste après un chargement).
 - Modèles : `outils/modeles/*.py` (Blender en module Python `bpy`) → fichiers glTF →

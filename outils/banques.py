@@ -52,6 +52,7 @@ MATIERES_MODELES = {
     "baril_a": ("Barrel_02", "Diffuse", False),
     "baril_b": ("barrel_03", "Diffuse", False),
     "roc": ("rock_moss_set_02", "Diffuse", False),
+    "roc_bloc": ("boulder_01", "Diffuse", False),
     "roc_sable": ("namaqualand_boulder_02", "Diffuse", False),
     "roc_sable_bloc": ("namaqualand_boulder_04", "Diffuse", False),
     "fougere": ("fern_02", "Diffuse", True),
