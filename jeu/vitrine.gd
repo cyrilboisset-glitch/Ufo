@@ -23,6 +23,7 @@ var _tient := false
 var _aide: Label
 var _perso: Node3D
 var _montre := "" # soldat, arrivant ou objet
+var _casque: Button # tête nue par défaut, pour voir le visage
 
 
 func _init() -> void:
@@ -48,8 +49,20 @@ func _init() -> void:
 	_aide.offset_top = -24
 	_aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_aide.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_aide.add_theme_constant_override("outline_size", 5)
+	_aide.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.03, 0.9))
 	add_child(_aide)
+	_casque = UI.bouton("Casque", _changer_casque)
+	_casque.toggle_mode = true
+	_casque.visible = false
+	_casque.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	add_child(_casque)
 	resized.connect(_ajuster)
+
+
+func _changer_casque() -> void:
+	if _montre == "soldat":
+		_perso.coiffer(not _casque.button_pressed)
 
 
 func _eclairer() -> void:
@@ -69,13 +82,15 @@ func _eclairer() -> void:
 	monde.environment = env
 	_vue.add_child(monde)
 	# Trois lumières de studio : face chaude, liserés froid et ambré.
-	for l: Array in [[Vector3(-1.9, 3.0, -2.6), Color(1.0, 0.91, 0.80), 5.2, true], [Vector3(2.2, 2.3, 2.0), Color(0.40, 0.78, 1.0), 6.5, false],
+	for l: Array in [[Vector3(-1.9, 3.0, -2.6), Color(1.0, 0.92, 0.83), 4.1, true], [Vector3(2.2, 2.3, 2.0), Color(0.40, 0.78, 1.0), 6.5, false],
 			[Vector3(-2.2, 1.0, 1.9), Color(1.0, 0.62, 0.30), 2.4, false]]:
 		var s := SpotLight3D.new()
 		s.light_color = l[1]
 		s.light_energy = l[2]
 		s.shadow_enabled = l[3]
 		s.shadow_blur = 1.6
+		s.shadow_bias = 0.08
+		s.shadow_normal_bias = 2.5
 		s.spot_range = 9.0
 		s.spot_angle = 38.0
 		s.spot_attenuation = 0.8
@@ -116,6 +131,7 @@ func _vider(cle: String) -> bool:
 	if cle == _cle:
 		return false
 	_cle = cle
+	_casque.visible = false
 	for n in _pivot.get_children():
 		_pivot.remove_child(n)
 		n.queue_free()
@@ -129,7 +145,8 @@ func montrer_soldat(graine: int, armure: String, arme: String) -> void:
 	_pivot.add_child(p)
 	p.creer_humain(Color(0.19, 0.24, 0.2), Color(0.22, 0.27, 0.24), Color.WHITE, false, armure, graine)
 	p.equiper(arme)
-	p.coiffer(_pres) # de près, le casque s'enlève pour montrer le visage
+	p.coiffer(not _casque.button_pressed)
+	_casque.visible = true
 	_perso = p
 	_montre = "soldat"
 	_cible = Vector3(0, 0.93, 0)
@@ -240,5 +257,4 @@ func _basculer() -> void:
 		_elan = 0.0
 		create_tween().tween_property(self, "_angle", 0.28, 0.4).set_trans(Tween.TRANS_SINE)
 	if _montre == "soldat":
-		_perso.coiffer(_pres)
 		_aide.text = "Glisser : tourner · Toucher : " + ("en pied" if _pres else "visage")

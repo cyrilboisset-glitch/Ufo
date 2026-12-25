@@ -819,9 +819,27 @@ def civil(homme):
     pantalon = vetement(s.c, cle + "_civil_bas", s.peau, 0.10, 0.009, 1.6, bas=0.12)
     veste = vetement(s.c, cle + "_civil_haut", s.peau, 0.26, 0.026, 2.4, ceinture=False)
     s.ab_tenue = A.arbre(pantalon)
+    ab = A.arbre(veste)
+    cou_ = j["cou"]
+    axe_col = V((0, cou_.y + 0.010, cou_.z + 0.004))
+
+    def rayon_cou(a):
+        r_ = A.rayon(s.ab_peau, axe_col, V((math.sin(a), 0, -math.cos(a))))
+        return (r_[0] - axe_col).length if r_ else 0.07
+
+    def baisse_col(a):
+        return -0.012 - 0.030 * max(0.0, math.cos(a)) - 0.022 * max(0.0, math.cos(a)) ** 6
+
+    def sous_col(q):
+        """Tissu caché par le col : retiré, sinon il le traverse."""
+        d = q - axe_col
+        a = math.atan2(d.x, -d.z)
+        return d.y > baisse_col(a) - 0.028 and math.hypot(d.x, d.z) < rayon_cou(a) + 0.030 + 0.030 * math.cos(a) ** 2
+    veste = A.retirer(veste, sous_col)
     for o, plans, mat, n, couche, groupe in (
             (pantalon, [(V((0, yt - 0.078, 0)), V((0, -1, 0))), (V((0, 0.095, 0)), V((0, 1, 0)))], MAT["jean"], 4200, 0, "bas"),
-            (veste, [(V((0, yt - 0.10, 0)), V((0, 1, 0)))], MAT["veste"], 6000, 1, "haut")):
+            # La veste s'arrête sous l'ourlet, qui la recouvre.
+            (veste, [(V((0, yt - 0.064, 0)), V((0, 1, 0)))], MAT["veste"], 6000, 1, "haut")):
         hd = A.subdiviser(A.copie(o, "hd"), 1)
         ld = A.alleger(A.copie(o, "ld"), n)
         for q in (hd, ld):
@@ -830,7 +848,6 @@ def civil(homme):
             A.appliquer(q)
         s.o.piece(hd, ld, mat, "corps", couche, groupe)
         o.hide_render = True
-    ab = A.arbre(veste)
     # Fermeture, col, bas de veste.
     pts = [s.pose((0.004, yt - 0.05 + k * (j["cou"].y - 0.03 - yt + 0.05) / 12, -0.6), (0, 0, 1), 0.002, ab)[0] for k in range(13)]
     s.detail(A.ruban(ab, pts, 0.012, 0.004, 0.02, 0.003), MAT["metal"], 1, "haut", bande=True)
@@ -838,7 +855,7 @@ def civil(homme):
 
     def ourlet(n):
         an = []
-        for y, e_ in ((-0.112, -0.004), (-0.114, 0.004), (-0.104, 0.007), (-0.066, 0.007), (-0.056, 0.002), (-0.058, -0.004)):
+        for y, e_ in ((-0.112, -0.004), (-0.116, 0.005), (-0.104, 0.010), (-0.066, 0.009), (-0.054, 0.002), (-0.058, -0.004)):
             l = []
             for i_ in range(n):
                 a = math.tau * i_ / n
@@ -851,21 +868,25 @@ def civil(homme):
             an.append([V((q.x, yt + y, q.z)) + V((math.sin(math.tau * i_ / n), 0, -math.cos(math.tau * i_ / n))) * e_ for i_, q in enumerate(l)])
         return orienter(loft(an, False, False))
     s.dur(ourlet(72), ourlet(24), MAT["cotele"], 2, "corps", "haut")
-    cou_ = j["cou"]
 
     def col(n):
         an = []
-        for dy, e_ in ((-0.045, 0.020), (-0.010, 0.016), (0.030, 0.019), (0.034, 0.025), (0.030, 0.030), (-0.010, 0.029), (-0.045, 0.034)):
+        for dy, e_ in ((-0.045, 0.020), (-0.010, 0.016), (0.030, 0.019), (0.034, 0.025), (0.030, 0.030), (-0.010, 0.030), (-0.045, 0.036)):
             l = []
             for i_ in range(n):
                 a = math.tau * i_ / n
                 d = V((math.sin(a), 0, -math.cos(a)))
-                c_ = V((0, cou_.y + 0.010, cou_.z + 0.004))
-                r_ = A.rayon(s.ab_peau, c_, d)
-                q = c_ + d * ((r_[0] - c_).length if r_ else 0.07)
-                ouvert = max(0.0, math.cos(a)) ** 6
-                l.append(q + d * e_ + V((0, dy - 0.012 - 0.030 * max(0.0, math.cos(a)) - 0.022 * ouvert, 0)))
-            an.append(l)
+                h_ = dy + baisse_col(a)
+                r = rayon_cou(a) + e_
+                if e_ > 0.035:
+                    # Le bas du col se pose sur la veste, sans la laisser dépasser.
+                    t_ = A.rayon(ab, axe_col + d * 0.3 + V((0, h_ + 0.010, 0)), -d)
+                    if t_ and abs(d.x) < 0.75:
+                        r = max(r, min((V((t_[0].x, 0, t_[0].z)) - V((axe_col.x, 0, axe_col.z))).length + 0.006, r + 0.035))
+                l.append((a, h_, r))
+            for _ in range(2):
+                l = [(a, h_, (l[i_ - 1][2] + r * 2 + l[(i_ + 1) % n][2]) / 4) for i_, (a, h_, r) in enumerate(l)]
+            an.append([axe_col + V((math.sin(a) * r, h_, -math.cos(a) * r)) for a, h_, r in l])
         return orienter(loft(an, False, False))
     s.dur(col(60), col(18), MAT["cotele"], 2, "corps", "haut")
     for sx in (1, -1):

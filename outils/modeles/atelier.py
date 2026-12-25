@@ -139,6 +139,17 @@ def couper(o, plans):
     return o
 
 
+def retirer(o, dedans):
+    """Retire les sommets pour lesquels dedans(position) est vrai."""
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if dedans(J(v.co))], context="VERTS")
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
+    return o
+
+
 def ilot(o, point):
     """Ne garde que le morceau le plus proche d'un point."""
     bm = bmesh.new()
@@ -731,14 +742,18 @@ class Ouvrage:
             """Ce qui peut cacher une face du groupe g : les pièces fixes et celles de son groupe."""
             return BVHTree.FromPolygons(points, [[v.index for v in f.verts] for f in bm.faces if f[l] == g or f[l] not in amovibles])
         arbres = {g: arbre_de(g) for g in {f[l] for f in bm.faces}}
-        dirs = [Vector((math.sin(math.acos(1 - 2 * (k + 0.5) / 40)) * math.cos(k * 2.39996), math.sin(math.acos(1 - 2 * (k + 0.5) / 40)) * math.sin(k * 2.39996),
-                        1 - 2 * (k + 0.5) / 40)) for k in range(40)]
+        # Assez de directions pour trouver aussi les fentes étroites, par exemple sous une bretelle.
+        nd = 240
+        dirs = [Vector((math.sin(math.acos(1 - 2 * (k + 0.5) / nd)) * math.cos(k * 2.39996), math.sin(math.acos(1 - 2 * (k + 0.5) / nd)) * math.sin(k * 2.39996),
+                        1 - 2 * (k + 0.5) / nd)) for k in range(nd)]
         morts = []
         for f in bm.faces:
             c = f.calc_center_median()
             ab = arbres[f[l]]
             libres = 0
             for p in [c] + [c.lerp(v.co, 0.75) for v in f.verts]:
+                if libres:
+                    break
                 for d in dirs:
                     if d.dot(f.normal) > 0.08 and ab.ray_cast(p + f.normal * 0.0008, d, portee)[0] is None:
                         libres += 1

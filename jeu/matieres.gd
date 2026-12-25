@@ -131,7 +131,8 @@ static func image(nom: String) -> Image:
 	var i := Image.new()
 	i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://textures/%s.img" % nom))
 	if petit:
-		var cote := 512 if nom.begins_with("m_") else (1024 if nom == "cheveux" else 256)
+		# Les visages restent fins : ce sont eux qu'on regarde de près.
+		var cote := 1024 if nom.begins_with("m_tete_") or nom == "cheveux" else (512 if nom.begins_with("m_") else 256)
 		if i.get_width() > cote:
 			i.resize(cote, cote * i.get_height() / i.get_width(), Image.INTERPOLATE_BILINEAR)
 	return i

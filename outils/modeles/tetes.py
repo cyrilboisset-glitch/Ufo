@@ -164,6 +164,8 @@ class Tete:
         # Le fond de la bouche ne se voit jamais ; les épaules appartiennent au corps habillé.
         def epaule(q):
             m_ = v[q].mean(axis=0)
+            if not self.homme and abs(m_[0]) > 0.046 and m_[1] < col + 0.036:
+                return True # sinon la peau perce la tenue quand le bras se lève
             return -0.85 * (abs(m_[0]) - (0.070 if self.homme else 0.056)) + 0.53 * (m_[1] - col - 0.03) < 0
         garde = [k for k, (q, t) in enumerate(zip(faces, uv)) if not epaule(q) and not (0.74 < np.mean([p[0] for p in t]) < 0.94 and np.mean([p[1] for p in t]) < 0.135)
                  or v[q][:, 2].mean() < v[:, 2].min() + 0.045]
@@ -172,6 +174,12 @@ class Tete:
         rang = {a: b for b, a in enumerate(utiles)}
         v, idx = v[utiles], idx[utiles]
         faces = [[rang[i] for i in q] for q in faces]
+        if not self.homme:
+            # Bas du cou, caché par le col : rentré d'un centimètre pour ne pas percer la tenue.
+            k = lisse(col + 0.060 - v[:, 1], 0, 0.030) * lisse(np.abs(v[:, 0]), 0.040, 0.060)
+            v = v.copy()
+            v[:, 0] -= np.sign(v[:, 0]) * 0.014 * k
+            v[:, 1] -= 0.012 * k
         self.v, self.faces, self.idx = v, faces, idx
         self.uv = np.array([deplier(p) for q in uv for p in q])
         self.tri, self.coins = trianguler(faces)

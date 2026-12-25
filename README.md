@@ -27,6 +27,8 @@ n'est hébergée nulle part et n'a pas été essayée dans Safari.
 - **Base** : case « + » pour construire, salle pour la gérer. Les salles doivent se toucher.
 - **Combat** : chaque action est d'abord montrée (chemin, coût en PA, vue, chances), puis
   confirmée. Garder des PA permet de tirer pendant le tour adverse.
+- **Fiche d'un soldat** : fais glisser pour le tourner, touche-le pour voir son visage de près,
+  « Casque » pour voir son armure complète. L'encyclopédie montre aussi Arrivants et armes en 3D.
 - **But** : capturer un Chœur puis un Architecte vivants, descendre dans la Fosse et détruire
   le cœur.
 - **Défaite** : six régions perdues, deux mois de suite dans le rouge ou plus aucune base.
@@ -65,11 +67,18 @@ Les fichiers de `textures/` et `modeles/` sont dans le dépôt : rien à refaire
 Personnages et Arrivants (sculptés finement, puis « cuits » sur un modèle léger ; environ une
 minute chacun). Il faut le dossier `data/mpfb2` du paquet Python `anny` (MakeHuman, CC0) :
 
-    export VIGIE_CORPS=/chemin/anny/data/mpfb2 VIGIE_CACHE=/tmp/cache_corps VIGIE_TAILLE=1024
+    export VIGIE_CORPS=/chemin/anny/data/mpfb2 VIGIE_CACHE=/tmp/cache_corps VIGIE_TAILLE=2048
     python outils/modeles/soldats.py /tmp/persos soldat_treillis_h   # et les autres noms de TOUS
     python outils/modeles/creatures.py /tmp/persos arpenteur
-    python3 outils/installer_textures.py /tmp/persos
+    python3 outils/installer_textures.py /tmp/persos 2048 1024
     godot --headless --path . -s outils/convertir.gd -- /tmp/persos
+
+Têtes, cheveux et barbes (mêmes variables) :
+
+    python outils/modeles/tetes.py /tmp/tetes f1               # h1 à h8, f1 à f8
+    python outils/modeles/coiffures.py /tmp/tetes f1:queue     # tête:coupe ou tête:barbe
+    python3 outils/installer_tetes.py /tmp/tetes
+    godot --headless --path . -s outils/convertir.gd -- /tmp/tetes
 
 Globe (`bmng.jpg` du paquet `basemap-data`, `cities1000.json` du paquet `geonamescache`) :
 
