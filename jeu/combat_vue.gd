@@ -661,6 +661,10 @@ func _creer_meteo() -> void:
 			chute.gravity = Vector3(0, -4, 0)
 			_meteo.lifetime = 0.9
 	matiere.billboard_keep_scale = true
+	# Une goutte collée à la caméra ferait une grosse barre à l'écran.
+	matiere.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	matiere.distance_fade_min_distance = 4.0
+	matiere.distance_fade_max_distance = 11.0
 	grain.material = matiere
 	_meteo.process_material = chute
 	_meteo.draw_pass_1 = grain
