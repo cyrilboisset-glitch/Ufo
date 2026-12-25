@@ -264,7 +264,7 @@ static func atlas(nom: String, teinte := Color.WHITE, lisere := 0.0) -> ShaderMa
 		m.set_shader_parameter("bruit", texture("bruit"))
 		m.set_shader_parameter("teinte", teinte)
 		m.set_shader_parameter("lisere", lisere)
-		m.set_shader_parameter("neige", 0.85 if meteo == "neige" else 0.0)
+		m.set_shader_parameter("neige", 0.45 if meteo == "neige" else 0.0)
 		m.set_shader_parameter("pluie", 0.9 if meteo == "pluie" else 0.0)
 		_materiaux[cle] = m
 	return _materiaux[cle]

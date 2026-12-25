@@ -39,7 +39,7 @@ void fragment() {
 	if (neige > 0.0) {
 		float g = texture(bruit, locale.xz * 5.0).r * 0.6 + texture(bruit, locale.xz * 17.0 + locale.y).g * 0.4;
 		vec3 haut = normalize(dessus) * (FRONT_FACING ? 1.0 : -1.0);
-		float f = smoothstep(0.80, 1.05, haut.y + (g - 0.5) * 0.9 + (n.y - 0.5) * 0.5) * neige;
+		float f = smoothstep(0.86, 1.10, haut.y + (g - 0.5) * 0.9 + (n.y - 0.5) * 0.5) * neige;
 		c = mix(c, vec3(0.72, 0.78, 0.86), f);
 		r = mix(r, 0.85, f);
 		m *= 1.0 - f;

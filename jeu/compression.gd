@@ -130,12 +130,16 @@ void main() {
 static var _rd: RenderingDevice
 static var _nuanceur: RID
 static var _tuyau: RID
+static var forcer := false # pour les essais sans carte graphique
 static var _pret := 0 # 0 : pas essayé, 1 : prêt, -1 : impossible
 
 
 static func possible() -> bool:
 	if _pret == 0:
 		_pret = -1
+		# Un rendu sans carte graphique décode ces formats trop lentement.
+		if RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_CPU and not forcer:
+			return false
 		var principal := RenderingServer.get_rendering_device()
 		if principal == null or not principal.texture_is_format_supported_for_usage(
 				RenderingDevice.DATA_FORMAT_BC7_UNORM_BLOCK, RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT):
