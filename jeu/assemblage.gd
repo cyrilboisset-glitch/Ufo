@@ -130,7 +130,7 @@ func finir() -> ArrayMesh:
 	for nom: String in _faces:
 		var st: SurfaceTool = _faces[nom]
 		st.index()
-		if Matieres.petit:
+		if Matieres.sobre:
 			st.generate_tangents()
 		st.set_material(Decors.matiere(nom))
 		st.commit(m)

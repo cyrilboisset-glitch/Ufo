@@ -27,13 +27,15 @@ void fragment() {
 	float bord = dissolution > 0.0 ? smoothstep(0.1, 0.0, n - dissolution) : 0.0;
 	vec3 etat = texture(surface, UV).rgb;
 	vec3 teinte = texture(couleurs, UV).rgb;
+	// Couleur plus franche : la lumière froide des nuits la ternit.
+	teinte = max(mix(vec3(dot(teinte, vec3(0.3, 0.6, 0.1))), teinte, 1.4), vec3(0.0)) * 0.92;
 	// Une onde remonte le corps ; elle ne s'éteint jamais tout à fait.
 	float onde = 0.62 + 0.38 * sin(TIME * 1.9 - pos_locale.y * 4.5);
 	float grain = 0.75 + 0.5 * texture(bruit, uv * 2.1 + vec2(0.0, TIME * 0.03)).g;
 	// De loin, les traits fins se diluent dans l'image réduite : on compense pour qu'ils restent visibles.
 	vec2 pas = fwidth(UV) * vec2(textureSize(surface, 0));
 	float loin = clamp(log2(max(max(pas.x, pas.y), 1.0)) / 3.0, 0.0, 1.0);
-	float eclairage = pow(etat.b, mix(2.0, 1.25, loin)) * (1.0 + 0.5 * loin) * onde * grain;
+	float eclairage = pow(etat.b, mix(3.0, 1.7, loin)) * (1.0 + 0.5 * loin) * onde * grain;
 	vec2 grain_fin = texture(pores, UV * 14.0).rg * 2.0 - 1.0;
 	vec3 creux = texture(relief, UV).rgb;
 	creux.rg += grain_fin * 0.10 * (1.0 - etat.b);
@@ -45,10 +47,11 @@ void fragment() {
 	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 arc = 0.5 + 0.5 * cos(6.2832 * (face * 0.9 + n * 0.25 + vec3(0.02, 0.36, 0.62)));
 	arc = mix(arc, lueur.rgb, 0.45);
-	ALBEDO = mix(teinte * 0.9 * (1.0 - 0.7 * etat.b), arc * 0.24, coque * 0.62);
-	METALLIC = coque * 0.8;
+	// Les reflets restent un voile : la teinte peinte (tranches claires, creux sombres) doit se lire.
+	ALBEDO = mix(teinte * (1.0 - 0.7 * etat.b), teinte * 0.55 + arc * 0.10, coque * 0.6);
+	METALLIC = coque * 0.55;
 	AO = etat.r;
-	AO_LIGHT_AFFECT = 0.35;
+	AO_LIGHT_AFFECT = 0.6;
 	ROUGHNESS = etat.g;
 	SPECULAR = 0.55;
 	RIM = 0.16;

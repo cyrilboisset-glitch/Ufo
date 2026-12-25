@@ -92,7 +92,8 @@ func creer_humain(haut: Color, bas: Color, _visiere: Color, civil: bool, armure:
 		camp = 2
 	var visage := Visages.choisir(graine)
 	_armure = "civil" if civil else (armure if armure != "" else "treillis")
-	_charger(("civil_" if civil else "soldat_" + _armure + "_") + visage["sexe"])
+	# Trois tenues civiles : blouson, manteau, chantier.
+	_charger((["civil_", "civil2_", "civil3_"][absi(graine / 7) % 3] if civil else "soldat_" + _armure + "_") + visage["sexe"])
 	_poser_tete(visage)
 	for m: MeshInstance3D in _maillages():
 		for s in m.mesh.get_surface_count():
@@ -237,6 +238,7 @@ func creer_alien(nom: String) -> void:
 		for m: MeshInstance3D in _maillages():
 			for s in m.mesh.get_surface_count():
 				m.set_surface_override_material(s, chair)
+			m.layers = 2
 		if nom in ["arpenteur", "echo", "architecte"]:
 			_sq.add_child(bouche)
 	if bouche.get_parent() == null:
@@ -247,6 +249,7 @@ func creer_alien(nom: String) -> void:
 	_halo.light_energy = 0.25
 	_halo.omni_range = 3.2
 	_halo.light_volumetric_fog_energy = 0.15
+	_halo.light_cull_mask = 0xFFFFF & ~2 # éclaire ce qui l'entoure, sans teinter sa propre peau
 	_halo.position = Vector3(0, 1.4, -0.3)
 	add_child(_halo)
 	_initialiser()
@@ -611,7 +614,7 @@ func _cibles_arrivant(c: Dictionary) -> void:
 			var e := _os("bras" + k)
 			c["mains"][k] = e + Vector3(0.26 * s, -0.82 + sin(_temps * 1.4 + s) * 0.07, -0.30)
 			if etat == "tir":
-				c["mains"][k] = e + Vector3(-0.22 * s, 0.12, -0.72)
+				c["mains"][k] = e + Vector3(0.20 * s, 0.10, -0.92) # bras tendus, sans croiser les griffes
 	if etat == "saisie":
 		for k: String in COTES:
 			var s := 1.0 if k == "D" else -1.0

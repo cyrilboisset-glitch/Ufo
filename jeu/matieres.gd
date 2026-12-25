@@ -114,7 +114,9 @@ const LUMINEUX := {
 const DECOUPES: Array[String] = ["fougere"]
 
 static var meteo := "" # « neige » ou « pluie » : les tenues en portent la trace
-static var petit := false # mobile et web : textures réduites
+static var petit := false # web : textures réduites
+static var etc := false # Android : textures déjà compressées (outils/textures_mobiles.gd)
+static var sobre := false # matières simples et peu de lumières : web et niveau Léger
 static var _depot: Array = []
 static var _abri: ImageTexture
 static var _abri_dims := Vector3(1, 1, 0)
@@ -137,7 +139,20 @@ static func climat(biome: String, meteo_: String, abris: Image = null, dims := V
 	_propre = propre
 
 
+## Choisit textures et matières selon l'appareil et le niveau de qualité.
+static func adapter(niveau: Dictionary) -> void:
+	var web := OS.has_feature("web")
+	if niveau.get("mobile", false):
+		etc = not web and FileAccess.file_exists("res://textures_mobiles/bruit.etc")
+		petit = not etc
+	sobre = web or niveau.get("sobre", false)
+
+
 static func image(nom: String) -> Image:
+	if etc:
+		var toute_prete := _precompressee(nom)
+		if toute_prete:
+			return toute_prete
 	var i := Image.new()
 	i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://textures/%s.img" % nom))
 	if petit:
@@ -153,13 +168,26 @@ static func image(nom: String) -> Image:
 	return i
 
 
+static func _precompressee(nom: String) -> Image:
+	var f := FileAccess.open("res://textures_mobiles/%s.etc" % nom, FileAccess.READ)
+	if f == null:
+		return null
+	var l := f.get_32()
+	var h := f.get_32()
+	var format := f.get_32()
+	var taille := f.get_32()
+	var brut := f.get_buffer(f.get_length() - 16).decompress(taille, FileAccess.COMPRESSION_ZSTD)
+	return Image.create_from_data(l, h, true, format as Image.Format, brut)
+
+
 static func texture(nom: String) -> ImageTexture:
 	if not _textures.has(nom):
 		var i := image(nom)
-		i.generate_mipmaps(nom.ends_with("_n"))
-		# Les mèches gardent leur netteté : planche unique, non compressée.
-		if not petit and nom != "cheveux":
-			i = Compression.compresser(i, nom.ends_with("_n"))
+		if not i.is_compressed():
+			i.generate_mipmaps(nom.ends_with("_n"))
+			# Les mèches gardent leur netteté : planche unique, non compressée.
+			if not petit and not etc and nom != "cheveux":
+				i = Compression.compresser(i, nom.ends_with("_n"))
 		_textures[nom] = ImageTexture.create_from_image(i)
 	return _textures[nom]
 
@@ -182,6 +210,9 @@ static func sols() -> Array:
 			var images: Array[Image] = []
 			for nom: String in SOLS:
 				var i := image("%s_%s" % [nom, suffixe])
+				if i.is_compressed():
+					images.append(i)
+					continue
 				i.convert(Image.FORMAT_RGBA8 if suffixe == "a" else Image.FORMAT_RGB8)
 				i.generate_mipmaps(suffixe == "n")
 				images.append(i if petit else Compression.compresser(i, suffixe == "n"))
@@ -242,7 +273,7 @@ static func _feuillage(motif: String, teinte: Color, travers: Color, seuil: floa
 
 ## Matière photographiée d'un modèle scanné : textures posées selon ses UV.
 static func _photo(cle: String) -> Material:
-	if not petit:
+	if not sobre:
 		if cle in DECOUPES:
 			return _feuillage("p_" + cle, Color.WHITE, Color(0.2, 0.24, 0.12), 0.4, 0.05)
 		var d := ShaderMaterial.new()
@@ -349,7 +380,7 @@ static func _creer(nom: String) -> Material:
 		oeuf.shader = preload("res://jeu/oeuf.gdshader")
 		oeuf.set_shader_parameter("bruit", texture("bruit"))
 		return oeuf
-	if not petit:
+	if not sobre:
 		match nom:
 			"sapin":
 				return _feuillage("branche_sapin", Color(0.62, 0.74, 0.70), Color(0.16, 0.22, 0.10), 0.3, 0.012)
@@ -361,7 +392,7 @@ static func _creer(nom: String) -> Material:
 				return _feuillage("", Color(0.3, 0.38, 0.15), Color(0.16, 0.22, 0.10), 0.3, 0.12)
 			"brin_sec":
 				return _feuillage("", Color(0.62, 0.50, 0.27), Color(0.25, 0.2, 0.1), 0.3, 0.12)
-	if not petit and DEFINITIONS.has(nom):
+	if not sobre and DEFINITIONS.has(nom):
 		return _projete(nom, false)
 	return standard(nom)
 
@@ -495,7 +526,7 @@ static func standard(nom: String) -> StandardMaterial3D:
 static func mobile(nom: String) -> Material:
 	var cle := "mobile_" + nom
 	if not _materiaux.has(cle):
-		if not petit and DEFINITIONS.has(nom):
+		if not sobre and DEFINITIONS.has(nom):
 			_materiaux[cle] = _projete(nom, true)
 			return _materiaux[cle]
 		var m := standard(nom)

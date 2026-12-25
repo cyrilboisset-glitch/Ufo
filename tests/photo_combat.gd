@@ -48,12 +48,18 @@ func _derouler() -> void:
 		config["nuit"] = false
 	var combat := Combat.new()
 	combat.creer(config)
+	if _args.has("especes"): # une créature de chaque sorte, pour les comparer
+		var noms := ["ravisseur", "carapace", "echo", "architecte", "arpenteur", "choeur", "sondeur", "essaim"]
+		var rang := 0
+		for u: Dictionary in combat.unites_de(1, false):
+			u["espece"] = noms[rang % noms.size()]
+			rang += 1
 	jeu._fermer_menu()
 	jeu.campagne = campagne
 	jeu.combat = combat
 	jeu.mission = m["id"]
 	if _args["qualite"] != "":
-		load("res://jeu/matieres.gd").petit = String(_args["qualite"]).begins_with("mobile")
+		load("res://jeu/options.gd").qualite = _args["qualite"]
 	jeu._ecran_combat()
 	var e: Node = jeu.ecran
 	var vue: Node3D = e.vue
@@ -91,7 +97,8 @@ func _derouler() -> void:
 	var n := 1
 	for d: String in String(_args["dist"]).split(","):
 		var valeurs := d.split("/")
-		vue.distance = float(valeurs[0])
+		if valeurs[0] != "0": # 0 : la distance choisie par le jeu
+			vue.distance = float(valeurs[0])
 		if valeurs.size() > 1:
 			vue.angle = float(valeurs[1])
 		if valeurs.size() > 2:

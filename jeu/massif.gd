@@ -30,7 +30,7 @@ func batir(carte: Dictionary, biome: String) -> void:
 	_carte = carte
 	_glace = biome == "fosse"
 	_paroi = _matiere(_glace)
-	_pas = 5 if Matieres.petit else 8
+	_pas = 5 if Matieres.sobre else 8
 	_bruit.seed = 61
 	_bruit.frequency = 0.55
 	_dalles.seed = 19
@@ -193,7 +193,7 @@ func _morceau(m: Vector2i) -> void:
 static func _matiere(glace: bool) -> Material:
 	var nom := "glace" if glace else "organique"
 	var m: Material
-	if Matieres.petit:
+	if Matieres.sobre:
 		var s := StandardMaterial3D.new()
 		s.vertex_color_use_as_albedo = false
 		s.albedo_texture = Matieres.texture(nom + "_a")

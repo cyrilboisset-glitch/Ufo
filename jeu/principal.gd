@@ -39,12 +39,11 @@ func _ready() -> void:
 	# Sur téléphone et web : textures plus petites et partagées, pour charger vite.
 	if OS.has_feature("mobile") or OS.has_feature("web"):
 		Materiaux.taille = 512
-		Matieres.petit = true
 		Materiaux.partage = true
 	# La scène de démonstration a pu changer le rendu 3D.
 	get_viewport().scaling_3d_scale = 1.0
 	Options.charger()
-	_choisir_qualite()
+	Matieres.adapter(niveau_qualite())
 	# Le bouton « retour » d'Android ouvre le menu au lieu de fermer le jeu.
 	get_tree().quit_on_go_back = false
 	get_tree().auto_accept_quit = false
@@ -60,7 +59,7 @@ func _ready() -> void:
 func _choisir_qualite() -> void:
 	var niveaux := Qualite.charger()
 	var rendu := RenderingServer.get_current_rendering_method()
-	var mobile := OS.has_feature("mobile") or OS.has_feature("web") or rendu == "mobile"
+	var mobile := OS.has_feature("mobile") or OS.has_feature("web") or rendu == "mobile" or "--tactile" in OS.get_cmdline_user_args()
 	var disponibles := Qualite.compatibles(niveaux, rendu, mobile)
 	if Options.qualite in disponibles:
 		return
@@ -250,6 +249,7 @@ func _ecran_combat() -> void:
 	c.sauvegarder = sauver
 	c.ouvrir_menu = ouvrir_pause
 	c.termine.connect(_retour_de_mission, CONNECT_DEFERRED)
+	Matieres.adapter(niveau_qualite())
 	c.demarrer(combat, audio, niveau_qualite())
 
 

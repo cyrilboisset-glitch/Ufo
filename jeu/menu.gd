@@ -13,6 +13,7 @@ const Donnees := preload("res://regles/donnees.gd")
 const Campagne := preload("res://regles/campagne.gd")
 const Sauvegarde := preload("res://regles/sauvegarde.gd")
 const Qualite := preload("res://scripts/qualite.gd")
+const Cadence := preload("res://jeu/cadence.gd")
 const UI := preload("res://jeu/ui.gd")
 const Fermeture := preload("res://scripts/fermeture.gd")
 const Options := preload("res://jeu/options.gd")
@@ -84,7 +85,7 @@ func accueil() -> void:
 		filet.custom_minimum_size = Vector2(64, 3)
 		filet.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		page.add_child(filet)
-		page.add_child(UI.texte("Stratégie et tactique · 2041", UI.DOUX, 1.05))
+		page.add_child(UI.texte("Stratégie et tactique · 2041 · version %s" % ProjectSettings.get_setting("application/config/version", "?"), UI.DOUX, 1.05))
 		var vide := Control.new()
 		vide.custom_minimum_size.y = 14 if get_viewport().get_visible_rect().size.y > 520 else 0
 		page.add_child(vide)
@@ -195,6 +196,11 @@ func _reglages() -> void:
 		b.button_group = groupe
 		b.set_pressed_no_signal(cle == Options.qualite)
 		b.custom_minimum_size.x = 110
+	if mobile:
+		var mesure := "La netteté s'ajuste toute seule à la vitesse de l'appareil."
+		if Cadence.etat != "":
+			mesure += "\nMesuré en combat : %s." % Cadence.etat
+		c.add_child(UI.texte(mesure, UI.DOUX, 0.85, true))
 	if not mobile and RenderingServer.get_current_rendering_method() != "gl_compatibility":
 		c.add_child(UI.texte("Ordinateur trop juste ? Lance LANCER_JEU_BAS.bat (rendu simplifié).", UI.DOUX, 0.85, true))
 	var cine := _case("Plans de caméra rapprochés pendant les tirs", Options.cinematiques, c)

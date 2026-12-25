@@ -246,9 +246,10 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 			_habiller(n, carte, p, o, biome, rng)
 			var allumee := nuit and biome in ["village", "ville", "foret"] and rng.randf() < 0.45
 			poser(n, "fenetre_" + style[0], Vector3.ZERO, _axe(carte, p), 1.0, {"vitre": "fenetre_allumee"} if allumee else {})
-			if allumee and not Matieres.petit and fenetres_eclairees < 14:
+			if allumee and not Matieres.sobre and fenetres_eclairees < 14:
 				fenetres_eclairees += 1
 				var lueur := OmniLight3D.new()
+				lueur.light_specular = 0.3
 				lueur.position = Vector3(0, 1.5, 0)
 				lueur.light_color = Color(1.0, 0.66, 0.32)
 				lueur.light_energy = 1.4
@@ -542,12 +543,12 @@ static func _couver(etage: Node3D, lots: Dictionary, carte: Dictionary, p: Vecto
 		var o := Vector3((p.x + d.x * ecart) * C + d.y * cote, 0.0, (p.y + d.y * ecart) * C + d.x * cote)
 		var taille := rng.randf_range(0.9, 1.25) if quoi == "tendons" else rng.randf_range(0.6, 0.95)
 		lots[quoi][2].append(Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)).scaled(Vector3.ONE * taille), o))
-		if quoi == "oeufs" and not Matieres.petit and lots[quoi][2].size() % 2 == 1 and lots[quoi][2].size() < 28:
+		if quoi == "oeufs" and not Matieres.sobre and lots[quoi][2].size() % 2 == 1 and lots[quoi][2].size() < 28:
 			var l := OmniLight3D.new()
 			l.light_color = Color(0.30, 0.95, 0.85)
 			l.light_energy = 1.3
 			l.omni_range = 4.2
-			l.light_specular = 0.6
+			l.light_specular = 0.35
 			l.position = o + Vector3(-d.x * 0.35, 0.75, -d.y * 0.35)
 			etage.add_child(l)
 		return

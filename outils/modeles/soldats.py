@@ -1,4 +1,4 @@
-"""Soldats de VIGIE (treillis, composite, égide) et civils, hommes et femmes.
+"""Soldats en treillis et civils, hommes et femmes. Les armures dures sont dans armures.py.
 
 Usage : python outils/modeles/soldats.py <sortie> [noms...]   (VIGIE_CORPS : données MakeHuman)
 Écrit <sortie>/<nom>.glb et <sortie>/m_<nom>_{a,n,o}.png.
@@ -16,6 +16,7 @@ from mathutils import Vector, noise
 
 import atelier as A
 import corps as C
+from gravure import graver
 from forge import boite, cylindre, ellipsoide, tore, tube
 
 V = Vector
@@ -103,7 +104,7 @@ class Soldat:
         return a, b, axe
 
     def plaque_membre(self, haut, bas, t0, t1, devant, demi_angle, decal, epaisseur, mat, couche, os_, incline=(0, 0),
-                      triangles=200, nom="membre", arrondi=0.0022, lissage=14, centre=None):
+                      triangles=200, nom="membre", arrondi=0.0022, lissage=14, centre=None, grave=None, arete=None):
         """Plaque autour d'un membre entre les fractions t0 et t1, centrée sur une direction."""
         a, b, axe = self.membre(haut, bas)
         d = V(devant)
@@ -122,11 +123,21 @@ class Soldat:
             plans.append((V((0.004 * s, 0, 0)), V((s, 0, 0))))
         hd, ld = A.coquille(self.buste, plans, decal, epaisseur, arrondi, lissage, triangles, nom,
                             ilot_=a.lerp(b, (t0 + t1) / 2) + d * 0.08)
+        if arete:  # pli central, comme une tôle emboutie
+            h_, l_ = arete
+            for o in (hd, ld):
+                A.deplacer(o, lambda p, n: p + d * h_ * max(0.0, 1 - abs((p - a - dec).dot(cote)) / l_) * max(0.0, (p - a).dot(d) > 0))
+        if grave is not None:
+            m_ = a.lerp(b, (t0 + t1) / 2)
+            k_ = {c_: (v_(m_, d, cote, axe) if callable(v_) else v_) for c_, v_ in grave.items()}
+            graver(hd, plans[:4], **k_)
         return self.o.piece(hd, ld, mat, os_, couche)
 
     def plaque(self, plans, decal, epaisseur, mat, couche, poids="corps", triangles=260, lissage=14, arrondi=0.0024,
-               ilot=None, groupe="corps"):
+               ilot=None, groupe="corps", grave=None, bords=None):
         hd, ld = A.coquille(self.buste, plans, decal, epaisseur, arrondi, lissage, triangles, "plaque", ilot)
+        if grave is not None:
+            graver(hd, plans if bords is None else bords, **grave)
         return self.o.piece(hd, ld, mat, poids, couche, groupe)
 
     def dur(self, forme_hd, forme_ld, mat, couche, poids="bloc", groupe="corps", lisse=True, bande=False):
@@ -402,6 +413,9 @@ def matieres():
         "veste": A.matiere("veste", (0.66, 0.66, 0.66), 0.75, grain=0.4, salete=0.7, eclaircir=0.35, variation=0.10),
         "cotele": A.matiere("cotele", (0.40, 0.40, 0.40), 0.9, grain=0.8, salete=0.5),
         "peau_main": A.matiere("peau_main", (0.80, 0.70, 0.66), 0.5, grain=0.2, salete=0.7, variation=0.08),
+        "gilet": A.matiere("gilet", A.srgb("#e2601a"), 0.80, grain=0.6, salete=0.75, terre=0.2, eclaircir=0.15, variation=0.10),
+        "reflet": A.matiere("reflet", A.srgb("#b9c0c4"), 0.34, 0.35, grain=0.3, salete=0.6),
+        "laine": A.matiere("laine", A.srgb("#7a4a24"), 0.95, trame=900.0, trame_force=0.9, grain=0.6, salete=0.6, eclaircir=0.3, variation=0.18),
         "basket": A.matiere("basket", A.srgb("#3a3532"), 0.7, grain=0.4, salete=0.6, terre=0.8, eclaircir=0.3),
         "ceramique_ambre": A.matiere("ceramique_ambre", A.srgb("#c9792a"), 0.45, 0.0, usure=0.6, usure_couleur=A.srgb("#54585e"), usure_metal=0.4, salete=0.6),
     })
@@ -574,10 +588,30 @@ def coque_casque(r, centre, garder, epaisseur, deforme=None, fin=True):
     utiles = sorted({i_ for q in garde for i_ in q})
     n = {a: b for b, a in enumerate(utiles)}
     o = A.objet("cc", [pts[i_] for i_ in utiles], [tuple(n[i_] for i_ in q) for q in garde])
+    adoucir_bord(o, 14 if fin else 1)
     if epaisseur:
         A.mod(o, "SOLIDIFY", thickness=epaisseur, offset=-1.0)
         A.appliquer(o)
     return o
+
+
+def adoucir_bord(o, passes):
+    """Efface l'escalier laissé par le choix des faces."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    voisins = {}
+    for a in bm.edges:
+        if a.is_boundary:
+            for v, w in (a.verts, reversed(a.verts)):
+                voisins.setdefault(v, []).append(w)
+    for _ in range(passes):
+        neuf = {v: v.co * 0.5 + sum((w.co for w in l), V((0, 0, 0))) * (0.5 / len(l)) for v, l in voisins.items() if len(l) == 2}
+        for v, c in neuf.items():
+            v.co = c
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
 
 
 def az_lat(d):
@@ -585,233 +619,155 @@ def az_lat(d):
     return math.degrees(math.atan2(d.x, -d.z)), math.degrees(math.asin(max(-1.0, min(1.0, d.y))))
 
 
-def morceau(s, r, centre, garder, ep, mat, couche, deforme=None, triangles=560, lisse_=True, groupe="casque", arrondi=0.002):
-    hd = coque_casque(r, centre, garder, ep, deforme, True)
-    if arrondi:
-        hd = A.remailler(hd, arrondi, 9)
-    ld = A.alleger(A.copie(hd), triangles)
-    return s.o.piece(hd, ld, mat, "tete", couche, groupe)
-
-
-def armure(homme, egide=False):
-    s = Soldat("soldat_%s_%s" % ("egide" if egide else "composite", "h" if homme else "f"), homme, muscle=0.78 if homme else 0.68,
-               poids=0.5 if homme else 0.48, taille=1.80 if homme else 1.71)
-    matieres()
-    j, ye, yt = s.j, s.ye, s.taille
-    P, Q = (MAT["ceramique"], MAT["acier_sombre"]) if egide else (MAT["acier"], MAT["acier_sombre"])
-    T = MAT["combi"] if egide else MAT["gris_tissu"]
-    e = 0.013 if egide else 0.007  # épaisseur des plaques
-    d0 = 0.020 if egide else 0.015  # écart au corps
-    s.uniforme(T, 0.045, 0.007, 2.5, 7000)
-    s.gants(MAT["gant_noir"])
-    s.bottes(MAT["cuir_noir"], 0.225)
-    # Ceinture abdominale souple.
-    s.plaque([(V((0, yt - 0.03, 0)), V((0, 1, 0))), (V((0, ye - 0.12, 0)), V((0, -1, 0)))], 0.012, 0.006, MAT["cordura_noire"], 1, lissage=30,
-             triangles=360, ilot=(0, yt + 0.1, -0.2))
-    av, ar = V((0, 0, -1)), V((0, 0, 1))
-    larg = 0.165 if homme else 0.150
-    for sx in (1, -1):
-        cx = V((sx, 0, 0))
-        # Pectoraux, séparés par un sillon.
-        s.plaque([(V((0.005 * sx, 0, 0)), cx), (V((larg * sx, 0, 0)), -cx), (V((0, 0, 0)), av), (V((0, ye - 0.155, 0)), V((0.18 * sx, 1, 0)).normalized()),
-                  (V((0, ye + 0.012, 0)), V((0, -1, 0))), (V((larg * sx, ye - 0.085, 0)), V((-0.9 * sx, -0.5, 0)).normalized())],
-                 d0 + 0.010, e + 0.004, P, 3, "poitrine", 200, 26, ilot=(0.09 * sx, ye - 0.08, -0.2))
-        # Omoplates.
-        s.plaque([(V((0.004 * sx, 0, 0)), cx), (V((larg * sx, 0, 0)), -cx), (V((0, 0, 0)), ar), (V((0, ye - 0.20, 0)), V((-0.25 * sx, 1, 0)).normalized()),
-                  (V((0, ye + 0.02, 0)), V((0, -1, 0)))], d0 + 0.004, e, P, 3, "poitrine", 180, 26, ilot=(0.09 * sx, ye - 0.08, 0.2))
-        # Côtes, en lames inclinées.
-        for k in range(3):
-            y = yt + 0.075 + k * 0.052
-            s.plaque([(V((0.105 * sx, y, 0)), V((0.35 * sx, 1, 0)).normalized()), (V((0.105 * sx, y + 0.046, 0)), V((-0.35 * sx, -1, 0)).normalized()),
-                      (V((0.100 * sx, 0, 0)), cx), (V((0, 0, 0.075)), av)], d0, e * 0.8, Q, 2, "colonne" if k < 2 else "poitrine", 90, 22, ilot=(0.2 * sx, y + 0.05, -0.02))
-    # Abdomen en lames.
-    for k in range(3):
-        y = yt + 0.018 + k * 0.058
-        s.plaque([(V((0, y, 0)), V((0, 1, 0))), (V((0, y + 0.052, 0)), V((0, -1, 0))), (V((0, 0, 0)), av),
-                  (V((0.098, 0, 0)), V((-1, 0, 0))), (V((-0.098, 0, 0)), V((1, 0, 0)))], d0 + 0.003 + 0.002 * k, e, P if k != 1 else Q, 2, "colonne", 110, 26,
-                 ilot=(0, y + 0.026, -0.2))
-        s.plaque([(V((0, y, 0)), V((0, 1, 0))), (V((0, y + 0.050, 0)), V((0, -1, 0))), (V((0, 0, 0)), ar),
-                  (V((0.080, 0, 0)), V((-1, 0, 0))), (V((-0.080, 0, 0)), V((1, 0, 0)))], d0 + 0.002, e, Q, 2, "colonne", 90, 26, ilot=(0, y + 0.026, 0.2))
-    # Gorgerin.
-    s.plaque([(V((0, ye + 0.035, 0)), V((0, 1, -0.10)).normalized()), (V((0, ye + 0.115, 0)), V((0, -1, 0.05)).normalized()), (V((0.085, 0, 0)), V((-1, 0, 0))),
-              (V((-0.085, 0, 0)), V((1, 0, 0)))], d0 + 0.012, e, Q, 3, "poitrine", 220, 20, ilot=(0, ye + 0.08, -0.08))
-    for c, sx in COTES:
-        axe = (j["avant" + c] - j["bras" + c]).normalized()
-        dehors = V((sx * 0.75, 0.66, 0))
-        dehors = (dehors - axe * dehors.dot(axe)).normalized()
-        # Épaulières : deux lames bombées.
-        for k in range(3 if egide else 2):
-            base = j["bras" + c] + axe * (0.004 + 0.052 * k) + dehors * 0.012
-            g = 1.18 if egide else 1.0
-            r = V((0.076 * g, 0.074 * g, 0.082 * g)) * (1.0 - 0.07 * k)
-            m = A.repere(base, V((0, 0, 1)), dehors)
-
-            def garder(q, k=k):
-                return q.y > -0.12 and (q.x * sx * (1 if True else 0)) > -0.75
-            hd = A.remailler(coque_casque(r, (0, 0, 0), garder, e, None, True), 0.0022, 4)
-            ld = A.alleger(coque_casque(r, (0, 0, 0), garder, e, None, False), 300)
-            for o in (hd, ld):
-                for v_ in o.data.vertices:
-                    v_.co = A.B(m @ A.J(v_.co))
-                o.data.update()
-            s.o.piece(hd, ld, P if k != 1 else Q, "bras" + c, 4 - k, "corps")
-            if k == 0:
-                # Bande de reconnaissance, d'un seul côté.
-                ab_ = A.arbre(hd)
-                pts = [m @ (V((math.sin(a), math.cos(a), 0)) * 0.2) for a in [math.radians(-80 + 160 * q / 12) for q in range(13)]]
-                pts = [s.pose(q_, base - q_, 0.0, ab_)[0] for q_ in pts]
-                if c == "D":
-                    s.detail(A.ruban(ab_, pts, 0.016, 0.0012, 0.012, 0.0004), MAT["ambre"], 4, bande=True)
-        s.plaque_membre("bras" + c, "avant" + c, 0.50, 0.86, dehors, 86, d0, e, P, 2, "bras" + c, triangles=110)
-        s.plaque_membre("avant" + c, "main" + c, 0.14, 0.86, dehors + V((0, 0, -0.35)), 100, d0 - 0.002, e, P, 2, "avant" + c, triangles=190)
-        s.plaque_membre("avant" + c, "main" + c, 0.30, 0.74, dehors + V((0, 0, -0.35)), 38, d0 + 0.006, e, Q, 3, "avant" + c, triangles=90)
-        # Coudière.
-        cou_ = j["avant" + c]
-        arriere = V((sx * 0.35, 0.05, 0.95)).normalized()
-        m = A.repere(cou_ + arriere * 0.030, arriere, -axe)
-        s.dur(A.transformer(ellipsoide((0.042, 0.050, 0.030), (0, 0, 0), 36, 20), m), A.transformer(ellipsoide((0.042, 0.05, 0.03), (0, 0, 0), 10, 6), m), Q, 3, "avant" + c)
-        # Jambes.
-        f = V((sx * 0.45, 0, -0.9))
-        s.plaque_membre("cuisse" + c, "tibia" + c, 0.03, 0.27, V((sx, 0, -0.25)), 62, d0 + 0.008, e, P, 3, "cuisse" + c, triangles=130)
-        s.plaque_membre("cuisse" + c, "tibia" + c, 0.24, 0.80, f, 74, d0, e, P, 2, "cuisse" + c, triangles=220)
-        s.plaque_membre("cuisse" + c, "tibia" + c, 0.30, 0.66, f, 30, d0 + 0.006, e * 0.8, Q, 3, "cuisse" + c, triangles=80)
-        s.plaque_membre("tibia" + c, "pied" + c, 0.13, 0.80, V((sx * 0.12, 0, -1)), 82, d0 + 0.004, e, P, 2, "tibia" + c, triangles=220)
-        s.plaque_membre("tibia" + c, "pied" + c, 0.20, 0.62, V((sx * 0.2, 0, 1)), 66, d0 + 0.002, e, Q, 2, "tibia" + c, triangles=130)
-        # Dessus du pied.
-        ch = j["pied" + c]
-        m = A.repere(V((ch.x + 0.004 * sx, 0.062, ch.z - 0.115)), V((0, 1, -0.55)), V((0, 0.5, -1)))
-        r = (0.050, 0.075, 0.030)
-        s.dur(A.transformer(ellipsoide(r, (0, 0, 0), 36, 20), m), A.transformer(ellipsoide(r, (0, 0, 0), 12, 6), m), P, 3, "pied" + c)
-        # Lampe d'épaule ambrée.
-        if c == "G":
-            p = V((0.115 * sx, ye - 0.005, -0.10))
-            p, n = s.pose(p + V((0, 0, -0.4)), (0, 0, 1), 0.030)
-            m = A.repere(p, V((n.x * 0.3, 0, -1)))
-            s.dur(A.transformer(boite((0.040, 0.026, 0.030), (0, 0, 0), 0.005, 3), m), A.transformer(boite((0.04, 0.026, 0.03), (0, 0, 0), 0.003, 1), m), MAT["polymere"], 4, "poitrine")
-            s.lueur(A.transformer(boite((0.026, 0.014, 0.004), (0, 0, 0.016), 0.001, 1), m), "poitrine")
-    # Écusson de poitrine, bandes de repérage.
-    for c, sx in COTES:
-        q = j["bras" + c]
-        if egide:
-            p, n = s.pose((0.075 * sx, ye - 0.05, -0.8), (0, 0, 1), 0.032)
-            m = A.repere(p, n)
-            s.lueur(A.transformer(boite((0.050, 0.005, 0.003), (0, 0, 0), 0.001, 1, rot=(0, 0, 0.35 * sx)), m), "poitrine")
-    s.genoux(P, MAT["sangle_noire"], 3, 1.1 if egide else 1.0)
-    s.ceinturon(MAT["cordura_noire"], MAT["sangle_noire"], True)
-    s.etui(MAT["cordura_noire"], MAT["sangle_noire"])
-    if egide:
-        casque_egide(s)
-        dorsale(s)
-    else:
-        casque_composite(s)
-        sac(s, MAT["cordura_noire"], MAT["sangle_noire"])
-    return s
-
-
-def casque_composite(s):
-    haut, (lx, zd, zf), oreille = s.tete_repere()
-    zc = (zd + zf) / 2 - 0.004
-    c = V((0, haut - 0.118, zc))
-    r = (lx + 0.036, 0.152, (zf - zd) / 2 + 0.036)
-
-    def menton(q):
-        q = q.copy()
-        if q.y < 0:
-            t = min(1.0, -q.y / r[1])
-            q.x *= 1 - 0.30 * t * t
-            if q.z < 0:
-                q.z *= 1 - 0.10 * t
-        q.y = max(q.y, -0.128)
-        return q
-
-    def coque(d):
-        a, l = az_lat(d)
-        return l > -58 and not (abs(a) < 66 - max(0.0, -l) * 0.6 and -24 < l < 16)
-
-    def visiere(d):
-        a, l = az_lat(d)
-        return abs(a) < 72 and -29 < l < 21
-    morceau(s, r, c, coque, 0.009, MAT["acier"], 1, menton, 700)
-    morceau(s, tuple(x - 0.004 for x in r), c, visiere, 0.004, MAT["verre"], 2, menton, 260, arrondi=0)
-    # Crête, renforts, mentonnière.
-    r2 = tuple(x + 0.004 for x in r)
-    morceau(s, r2, c, lambda d: abs(d.x) < 0.17 and az_lat(d)[1] > 24, 0.008, MAT["acier_sombre"], 2, menton, 150)
-    morceau(s, r2, c, lambda d: az_lat(d)[1] < -30 and az_lat(d)[1] > -52 and abs(az_lat(d)[0]) < 50, 0.010, MAT["acier_sombre"], 2, menton, 150)
-    for sx in (1, -1):
-        m = A.repere(c + V((sx * (r[0] - 0.002), -0.012, 0.022)), V((sx, 0, 0)))
-        s.dur(A.transformer(cylindre(0.034, 0.030, 0.020, (0, 0, 0), 40, rot=(math.pi / 2, 0, 0), biseau=0.005), m),
-              A.transformer(cylindre(0.034, 0.03, 0.02, (0, 0, 0), 12, rot=(math.pi / 2, 0, 0), biseau=0.004), m), MAT["acier_sombre"], 3, "tete", "casque")
-        m2 = A.repere(c + V((sx * r[0] * 0.66, r[1] * 0.52, -r[2] * 0.66)), V((sx * 0.4, 0.25, -1)))
-        s.dur(A.transformer(boite((0.034, 0.022, 0.026), (0, 0, 0), 0.005, 3), m2), A.transformer(boite((0.034, 0.022, 0.026), (0, 0, 0), 0.003, 1), m2), MAT["polymere"], 3, "tete", "casque")
-        s.lueur(A.transformer(boite((0.022, 0.012, 0.004), (0, 0, 0.0135), 0.001, 1), m2), "tete", "casque")
-
-
-def casque_egide(s):
-    haut, (lx, zd, zf), oreille = s.tete_repere()
-    zc = (zd + zf) / 2 - 0.004
-    c = V((0, haut - 0.115, zc))
-    r = (lx + 0.044, 0.162, (zf - zd) / 2 + 0.046)
-
-    def forme(q, ecart=0.0):
-        q = q.copy()
-        if q.y < 0:
-            t = min(1.0, -q.y / r[1])
-            q.x *= 1 - 0.28 * t * t
-            if q.z < 0:
-                q.z -= 0.012 * t
-        q.y = max(q.y, -0.135)
-        # Arêtes tendues : la courbe se rapproche d'un prisme.
-        q.x = math.copysign(min(abs(q.x), r[0] * 0.93 + ecart), q.x)
-        return q
-
-    def v_(a, l, m=0.0):
-        """Visière en V."""
-        b = abs(a)
-        return b < 70 + m and -6 - m - max(0.0, 32 - b) * 0.75 < l < 17 + m - b * 0.10
-    morceau(s, r, c, lambda d: az_lat(d)[1] > -58 and not v_(*az_lat(d)), 0.013, MAT["ceramique"], 1, forme, 760)
-    morceau(s, tuple(x - 0.007 for x in r), c, lambda d: v_(*az_lat(d), 6.0), 0.004, MAT["verre"], 2, forme, 260, arrondi=0)
-    r2 = tuple(x + 0.005 for x in r)
-
-    def forme2(q):
-        return forme(q, 0.006)
-    for sx in (1, -1):
-        morceau(s, r2, c, lambda d: 0.16 < d.x * sx < 0.62 and az_lat(d)[1] > 26, 0.010, MAT["ceramique"], 2, forme2, 130)
-        morceau(s, r2, c, lambda d: d.x * sx > 0.55 and -44 < az_lat(d)[1] < 14 and abs(az_lat(d)[0]) > 74 and abs(az_lat(d)[0]) < 140, 0.012, MAT["acier_sombre"], 2, forme2, 130)
-        # Fente lumineuse sous la visière.
-        pts = []
-        for k in range(9):
-            a = math.radians(14 + k * 6.5)
-            l = math.radians(-9 - max(0.0, 32 - math.degrees(a)) * 0.75)
-            d = V((math.sin(a) * math.cos(l) * sx, math.sin(l), -math.cos(a) * math.cos(l)))
-            pts.append(forme(V((d.x * (r[0] + 0.0015), d.y * (r[1] + 0.0015), d.z * (r[2] + 0.0015)))) + c)
-        s.lueur(tube(pts, 0.0022, 5), "tete", "casque")
-    morceau(s, r2, c, lambda d: abs(d.x) < 0.10 and az_lat(d)[1] > 20, 0.008, MAT["acier_sombre"], 2, forme2, 120)
-    morceau(s, r2, c, lambda d: -54 < az_lat(d)[1] < -36 and abs(az_lat(d)[0]) < 42, 0.012, MAT["acier_sombre"], 2, forme2, 130)
-
-
-def dorsale(s):
-    """Unité d'énergie de l'armure Égide."""
-    ye = s.ye
-    z = max(p[2] for p in s.c.v[:13380] if abs(p[1] - (ye - 0.15)) < 0.03 and abs(p[0]) < 0.1) + 0.045
-    G = "sac"
-    s.dur(boite((0.21, 0.30, 0.075), (0, ye - 0.10, z + 0.045), 0.022, 4), boite((0.21, 0.30, 0.075), (0, ye - 0.1, z + 0.045), 0.016, 1), MAT["ceramique"], 3, "poitrine", G)
-    s.dur(boite((0.10, 0.22, 0.035), (0, ye - 0.09, z + 0.095), 0.010, 4), boite((0.10, 0.22, 0.035), (0, ye - 0.09, z + 0.095), 0.007, 1), MAT["acier_sombre"], 4, "poitrine", G)
-    for sx in (1, -1):
-        f = lambda n, b: cylindre(0.032, 0.032, 0.25, (0.115 * sx, ye - 0.11, z + 0.060), n, biseau=b)
-        s.dur(f(36, 0.010), f(10, 0.008), MAT["acier_sombre"], 4, "poitrine", G)
-        for k in range(3):
-            f = lambda n, m: tore(0.033, 0.004, (0.115 * sx, ye - 0.18 + k * 0.07, z + 0.060), n, m)
-            s.detail(f(36, 8), MAT["metal"], 4, G)
-        s.dur(tube([(0.115 * sx, ye + 0.01, z + 0.06), (0.12 * sx, ye + 0.075, z + 0.02), (0.10 * sx, ye + 0.09, z - 0.06)], 0.009, 10),
-              tube([(0.115 * sx, ye + 0.01, z + 0.06), (0.12 * sx, ye + 0.075, z + 0.02), (0.10 * sx, ye + 0.09, z - 0.06)], 0.009, 5), MAT["sangle_noire"], 4, "poitrine", G)
-    for k in range(4):
-        s.lueur(boite((0.060, 0.010, 0.004), (0, ye - 0.155 + k * 0.042, z + 0.1135), 0.001, 1), "poitrine", G)
 
 
 # --- Civils -------------------------------------------------------------------------------------------
 
-def civil(homme):
-    s = Soldat("civil_" + ("h" if homme else "f"), homme, muscle=0.78 if homme else 0.68, poids=0.5 if homme else 0.48, taille=1.80 if homme else 1.71)
+def tour_taille(ab, y, n=48, ecart=0.0):
+    """Tour du buste vu de l'intérieur : les manches ne gênent pas."""
+    o = V((0, y, 0.012))
+    l = []
+    for i in range(n):
+        a = math.tau * i / n
+        d = V((math.sin(a), 0, -math.cos(a)))
+        t = A.rayon(ab, o, d)
+        l.append((t[0] - o).length if t else 0.16)
+    for _ in range(2):
+        l = [max(l[i], (l[i - 1] + l[i] * 2 + l[(i + 1) % n]) / 4) for i in range(n)]
+    pts = [o + V((math.sin(math.tau * i / n), 0, -math.cos(math.tau * i / n))) * (l[i] + ecart) for i in range(n)]
+    return pts
+
+
+def bande_taille(ab, y, h, ep, ecart, n):
+    """Bande fermée autour du buste : (sommets, faces)."""
+    from forge import loft, orienter
+    dehors = lambda i: V((math.sin(math.tau * i / n), 0, -math.cos(math.tau * i / n)))
+    an = []
+    base = [tour_taille(ab, y + dy, n) for dy in (-h / 2, h / 2)]
+    for k, e_ in ((0, 0.0), (0, ecart + ep), (1, ecart + ep), (1, 0.0)):
+        an.append([p + dehors(i) * e_ for i, p in enumerate(base[k])])
+    return orienter(loft(an, False, False))
+
+
+def manteau(s, veste, pantalon):
+    """Pans du manteau : fendus devant, tombant à mi-cuisse, et grosse écharpe."""
+    from forge import loft, orienter
+    j, yt = s.j, s.taille
+    y0, y1 = yt + 0.020, j["tibiaD"].y + 0.120
+    ab_v, ab_p = A.arbre(veste), A.arbre(pantalon)
+
+    def pans(n, rangs):
+        an = []
+        for k in range(rangs + 1):
+            t = k / rangs
+            y = y0 + (y1 - y0) * t
+            l = []
+            for i_ in range(n):
+                a = 0.035 + (math.tau - 0.07) * i_ / (n - 1)
+                d = V((math.sin(a), 0, -math.cos(a)))
+                o = V((0, max(y, yt - 0.30), 0.012))
+                # La veste est vue de l'intérieur (les manches gênent), le pantalon de l'extérieur.
+                q = [(r_[0] - o).dot(d) for r_ in (A.rayon(ab_v, V((0, max(y, yt - 0.045), 0.012)), d), A.rayon(ab_p, o + d * 0.5, -d)) if r_]
+                l.append(max(q) if q else 0.17)
+            for _ in range(5 if t > 0.1 else 2):
+                l = [l[0]] + [(l[i_ - 1] + l[i_] * 2 + l[i_ + 1]) / 4 for i_ in range(1, n - 1)] + [l[-1]]
+            ligne = []
+            for i_, r_ in enumerate(l):
+                a = 0.035 + (math.tau - 0.07) * i_ / (n - 1)
+                pli = math.sin(a * 9 + 1.3 * math.sin(a * 2)) * 0.011 * t + math.sin(a * 23) * 0.0025 * t
+                r_ = r_ + 0.010 + 0.030 * t + pli
+                ligne.append(V((math.sin(a) * r_, y + 0.010 * t * math.sin(a * 3), 0.012 - math.cos(a) * r_)))
+            an.append(ligne)
+        return loft(an, False, False, False)
+
+    def poids(p):
+        import numpy as np
+        w = np.zeros(len(C.NOMS_OS))
+        t = max(0.0, min(1.0, (yt - 0.06 - p.y) / (yt - y1)))
+        d = 1 / (1 + math.exp(-p.x / 0.030))
+        w[C.NOMS_OS.index("bassin")] = 1 - 0.8 * t
+        w[C.NOMS_OS.index("cuisseD")] = 0.8 * t * d
+        w[C.NOMS_OS.index("cuisseG")] = 0.8 * t * (1 - d)
+        return w
+    hd, ld = A.objet("pans", *pans(120, 30)), A.objet("pans_l", *pans(36, 7))
+    A.subdiviser(hd, 1)
+    for q in (hd, ld):
+        A.mod(q, "SOLIDIFY", thickness=0.007, offset=1.0)
+        A.appliquer(q)
+    s.o.piece(hd, ld, MAT["veste"], poids, 2, "haut")
+    # Ceinture nouée et boutons.
+    ab = A.arbre(veste)
+    s.dur(bande_taille(ab, yt + 0.030, 0.048, 0.007, 0.010, 72), bande_taille(ab, yt + 0.030, 0.048, 0.007, 0.010, 24), MAT["cotele"], 3, "corps", "haut", bande=True)
+    for k in range(4):
+        for sx in (1, -1):
+            p, n = s.pose((0.045 * sx, yt + 0.10 + k * 0.075, -0.6), (0, 0, 1), 0.005, ab)
+            m = A.repere(p, n)
+            s.dur(A.transformer(cylindre(0.011, 0.011, 0.006, (0, 0, 0), 20, rot=(math.pi / 2, 0, 0), biseau=0.002), m),
+                  A.transformer(cylindre(0.011, 0.011, 0.006, (0, 0, 0), 6, rot=(math.pi / 2, 0, 0), biseau=0.001), m), MAT["cotele"], 3, "corps", "haut")
+
+
+def echarpe(s, rayon_cou, axe_col):
+    """Deux tours de laine et un pan qui tombe sur la poitrine."""
+    ab = s.ab_veste
+    for k, (y, e_, r, ph) in enumerate(((-0.010, 0.030, 0.026, 0.0), (0.022, 0.024, 0.023, 1.3))):
+        def tour(n, m, fin):
+            pts = []
+            for i_ in range(n + 1):
+                a = math.pi + math.tau * i_ / n  # la couture est dans la nuque
+                q = rayon_cou(a) + e_
+                pts.append(axe_col + V((math.sin(a) * q, y - 0.030 * max(0.0, math.cos(a)) + 0.006 * math.sin(a * 3 + ph), -math.cos(a) * q)))
+            f = tube(pts, [r * (1 + (0.10 * math.sin(i_ * math.tau / n * 7 + ph) if fin else 0)) for i_ in range(n + 1)], m)
+            return f
+        s.o.piece(A.souple(tour(48, 20, True), 0.0030, 42, k * 4.0, 1), A.objet("ec", *tour(18, 7, False)), MAT["laine"], "corps", 3 + k, "fixe")
+    # Pan qui tombe sur la poitrine : profil lissé, pour ne pas suivre chaque pli.
+    ys = [axe_col.y - 0.050 - 0.030 * k for k in range(12)]
+    z = [s.pose((0.050, y, -0.6), (0, 0, 1), 0.0, ab)[0].z for y in ys]
+    for _ in range(6):
+        z = [z[0]] + [min(z[k], (z[k - 1] + z[k + 1]) / 2) for k in range(1, len(z) - 1)] + [z[-1]]
+
+    def pan(n, m):
+        pas = max(1, (len(ys) - 1) // n)
+        an = []
+        for k in range(0, len(ys), pas):
+            l = 0.040 + 0.006 * math.sin(k * 0.9)
+            c = V((0.045 + 0.003 * k, ys[k], z[k] - 0.016))
+            an.append([c + V((math.cos(a) * l, 0, math.copysign(abs(math.sin(a)) ** 0.6, math.sin(a)) * 0.010 + 0.004 * math.sin(math.cos(a) * 6))) for a in [math.tau * q / m for q in range(m)]])
+        from forge import loft, orienter
+        return orienter(loft(an))
+    s.o.piece(A.souple(pan(11, 24), 0.0025, 40, 9.0, 1), A.objet("pan", *pan(5, 8)), MAT["laine"], "corps", 3, "fixe")
+
+
+def chantier(s, veste):
+    """Gilet à haute visibilité, bandes réfléchissantes, radio et sacoches à outils."""
+    j, ye, yt = s.j, s.ye, s.taille
+    lg = 0.150 if s.homme else 0.136
+    plans = [(V((0, yt - 0.060, 0)), V((0, 1, 0)))]
+    for sx in (1, -1):
+        plans += [(V((sx * (lg + 0.062), 0, 0)), V((-sx, 0, 0))), (V((sx * lg, ye - 0.020, 0)), V((-sx, -0.36, 0)).normalized())]
+    hd, ld = A.coquille(veste, plans, 0.006, 0.005, 0.0026, 5, 1500, "gilet", (0, yt + 0.15, -0.2))
+    s.o.piece(hd, ld, MAT["gilet"], "corps", 2, "fixe")
+    ab = A.arbre(veste)
+    for y in (yt + 0.010, yt + 0.110):
+        s.dur(bande_taille(ab, y, 0.050, 0.002, 0.0135, 72), bande_taille(ab, y, 0.050, 0.002, 0.0135, 26), MAT["reflet"], 3, "corps", "fixe", bande=True)
+    ab2 = A.arbre(hd)
+    for sx in (1, -1):
+        for z in (-1, 1):
+            pts = [s.pose((0.088 * sx, y, 0.6 * z), (0, 0, -z), 0.0, ab2)[0] for y in [yt + 0.140 + 0.030 * k for k in range(int((ye - 0.01 - yt - 0.140) / 0.030) + 1)]]
+            s.dur(A.ruban(ab2, pts, 0.045, 0.003, 0.015, 0.001), A.ruban(ab2, pts, 0.045, 0.003, 0.05, 0.001), MAT["reflet"], 4, "corps", "fixe", bande=True)
+    p, n = s.pose((-0.085, ye - 0.115, -0.6), (0, 0, 1), 0.016, ab2)
+    m = A.repere(p, n)
+    s.dur(A.transformer(boite((0.050, 0.095, 0.026), (0, 0, 0), 0.006, 3), m), A.transformer(boite((0.050, 0.095, 0.026), (0, 0, 0), 0.004, 1), m), MAT["polymere"], 5, "bloc", "fixe")
+    s.dur(tube([p + V((-0.014, 0.04, 0)), p + V((-0.016, 0.15, 0))], 0.0045, 8), None, MAT["polymere"], 5, "poitrine", "fixe")
+    y = yt - 0.075
+    s.dur(bande_taille(ab, y + 0.022, 0.046, 0.006, 0.012, 72), bande_taille(ab, y + 0.022, 0.046, 0.006, 0.012, 24), MAT["cuir"], 4, "corps", "fixe", bande=True)
+    for k, (a, t) in enumerate(((1.25, (0.10, 0.15, 0.045)), (-1.15, (0.085, 0.12, 0.05)))):
+        p, n = s.pose((0.6 * math.sin(a), y - 0.055, -0.6 * math.cos(a)), (-math.sin(a), 0, math.cos(a)), 0.022, s.ab_tenue)
+        s.poche(p, V((n.x, 0, n.z)).normalized(), t, MAT["cuir"], MAT["sangle"], 5, 0.30, graine=k, groupe="fixe")
+
+
+def civil(homme, genre=0):
+    """genre : 0 blouson, 1 manteau et écharpe, 2 tenue de chantier."""
+    s = Soldat("civil" + ("", "2", "3")[genre] + ("_h" if homme else "_f"), homme, muscle=0.78 if homme else 0.68, poids=0.5 if homme else 0.48, taille=1.80 if homme else 1.71)
     matieres()
     j, yt = s.j, s.taille
     cle = "h" if homme else "f"
@@ -820,6 +776,7 @@ def civil(homme):
     veste = vetement(s.c, cle + "_civil_haut", s.peau, 0.26, 0.026, 2.4, ceinture=False)
     s.ab_tenue = A.arbre(pantalon)
     ab = A.arbre(veste)
+    s.ab_veste = ab
     cou_ = j["cou"]
     axe_col = V((0, cou_.y + 0.010, cou_.z + 0.004))
 
@@ -867,7 +824,8 @@ def civil(homme):
                 l = [(l[i_ - 1] + l[i_] * 2 + l[(i_ + 1) % n]) / 4 for i_ in range(n)]
             an.append([V((q.x, yt + y, q.z)) + V((math.sin(math.tau * i_ / n), 0, -math.cos(math.tau * i_ / n))) * e_ for i_, q in enumerate(l)])
         return orienter(loft(an, False, False))
-    s.dur(ourlet(72), ourlet(24), MAT["cotele"], 2, "corps", "haut")
+    if genre != 1:
+        s.dur(ourlet(72), ourlet(24), MAT["cotele"], 2 if genre == 0 else 1, "corps", "haut")
 
     def col(n):
         an = []
@@ -888,7 +846,12 @@ def civil(homme):
                 l = [(a, h_, (l[i_ - 1][2] + r * 2 + l[(i_ + 1) % n][2]) / 4) for i_, (a, h_, r) in enumerate(l)]
             an.append([axe_col + V((math.sin(a) * r, h_, -math.cos(a) * r)) for a, h_, r in l])
         return orienter(loft(an, False, False))
-    s.dur(col(60), col(18), MAT["cotele"], 2, "corps", "haut")
+    s.dur(col(60), col(18), MAT["cotele"], 2 if genre == 0 else 1, "corps", "haut")
+    if genre == 1:
+        manteau(s, veste, pantalon)
+        echarpe(s, rayon_cou, axe_col)
+    elif genre == 2:
+        chantier(s, veste)
     for sx in (1, -1):
         p, n = s.pose((0.10 * sx, yt - 0.01, -0.6), (0, 0, 1), 0.002, ab)
         q, n2 = s.pose((0.135 * sx, yt + 0.09, -0.6), (0, 0, 1), 0.002, ab)
@@ -914,9 +877,9 @@ def exporter(s, sortie, taille=2048):
 TOUS = {}
 for _s, _h in (("h", True), ("f", False)):
     TOUS["soldat_treillis_" + _s] = lambda h=_h: treillis(h)
-    TOUS["soldat_composite_" + _s] = lambda h=_h: armure(h)
-    TOUS["soldat_egide_" + _s] = lambda h=_h: armure(h, True)
     TOUS["civil_" + _s] = lambda h=_h: civil(h)
+    TOUS["civil2_" + _s] = lambda h=_h: civil(h, 1)
+    TOUS["civil3_" + _s] = lambda h=_h: civil(h, 2)
 
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)

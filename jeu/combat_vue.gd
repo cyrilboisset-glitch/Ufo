@@ -19,6 +19,7 @@ const Qualite := preload("res://scripts/qualite.gd")
 const Matieres := preload("res://jeu/matieres.gd")
 const Decors := preload("res://jeu/decors.gd")
 const Marqueurs := preload("res://jeu/marqueurs.gd")
+const Cadence := preload("res://jeu/cadence.gd")
 
 const C := 1.5
 const H := 3.0
@@ -36,7 +37,7 @@ var nuit := false
 
 var cible_camera := Vector3.ZERO
 var angle := 0.0
-var inclinaison := 0.95
+var inclinaison := 0.84
 var distance := 24.0
 var camera := Camera3D.new()
 
@@ -81,6 +82,7 @@ var _mortel := false # le tir en cours va tuer sa cible
 var _retour: Array = [] # cadrage à retrouver après un plan de cinéma
 var _restes: Array = [] # éclats qui jonchent le sol
 var _panaches := 0
+var _cadence: Node
 var _toits := Toits.new()
 var _massif: Node3D
 var _guet := 0.0 # temps avant le prochain contrôle des toits
@@ -93,9 +95,13 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	audio = audio_
 	var e: Dictionary = combat.e
 	biome = Donnees.lire("biomes")[e["biome"]]
-	Effets.simple = Matieres.petit or RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	Effets.simple = Matieres.sobre or RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	nuit = e["nuit"]
 	_hasard.seed = 11
+	# Sur un petit écran, un soldat ne ferait que quelques millimètres : on s'approche.
+	var ecran := get_viewport().get_visible_rect().size
+	var cote := minf(ecran.x, ecran.y)
+	distance = 13.0 if cote < 600.0 else (16.0 if cote < 840.0 else 19.0)
 	var carte: Dictionary = e["carte"]
 	_regler_climat(carte)
 	_creer_ambiance()
@@ -124,8 +130,11 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	_creer_transport()
 	_creer_lampes()
 	if not Effets.simple:
+		var deja := get_child_count()
 		_creer_nappe(carte)
 		_creer_lointains(carte)
+		for i in range(deja, get_child_count()):
+			get_child(i).add_to_group("lointains")
 	for u: Dictionary in e["unites"]:
 		_creer_unite(u)
 	_creer_zones()
@@ -138,7 +147,7 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	camera.fov = 48
 	_eclat.light_cull_mask = 2
 	_eclat.light_color = Color(0.86, 0.92, 1.0)
-	_eclat.light_energy = 1.1 if nuit else 0.45
+	_eclat.light_energy = 0.62 if nuit else 0.35
 	_eclat.shadow_enabled = false
 	add_child(_eclat)
 	var couche := CanvasLayer.new()
@@ -205,8 +214,29 @@ func appliquer_qualite(niveau_q: Dictionary) -> void:
 		camera.attributes = objectif
 	else:
 		camera.attributes = null
+	if niveau_q.get("mobile", false):
+		if _cadence == null:
+			_cadence = Cadence.new()
+			_cadence.alleger.connect(_alleger)
+			add_child(_cadence)
+		_cadence.regler(niveau_q, get_viewport())
 	if String(biome["meteo"]) == "":
 		_meteo.emitting = false
+
+
+## L'appareil peine encore avec la 3D la plus légère du niveau : on coupe ce qui coûte le plus.
+func _alleger(etape: int) -> void:
+	match etape:
+		1:
+			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+			_env.glow_enabled = false
+		2:
+			Effets.simple = true
+			get_tree().set_group("lointains", "visible", false)
+		3:
+			for l in _lampes:
+				if l is SpotLight3D:
+					l.visible = false
 
 
 # --- Construction du décor --------------------------------------------------------
@@ -397,6 +427,7 @@ func _creer_transport() -> void:
 	Decors.poser(self, "navette", Vector3(centre.x, 0, centre.y), PI)
 	for z: float in [-1.2, 1.2]:
 		var lampe := OmniLight3D.new()
+		lampe.light_specular = 0.35
 		lampe.light_color = Color(1.0, 0.72, 0.42)
 		lampe.light_energy = 1.5
 		lampe.omni_range = 5.0
@@ -429,6 +460,7 @@ func _creer_lampes() -> void:
 		lumiere.light_color = couleur
 		lumiere.light_energy = 5.5 if combat.e["biome"] in ["ville", "industriel"] else 4.2
 		lumiere.light_size = 0.12
+		lumiere.light_specular = 0.35 # sur un sol mouillé, le reflet ferait une boule blanche
 		lumiere.shadow_caster_mask = 0xFFFFF & ~4
 		lumiere.light_volumetric_fog_energy = 1.6
 		lumiere.omni_range = l["r"] * C * 1.5
@@ -1410,7 +1442,7 @@ func _jouer_tir(ev: Dictionary, u: Dictionary, perso: Node3D) -> void:
 		await _attendre(0.15)
 		return
 	var cinema: bool = Options.cinematiques and visible_ and u["camp"] == 0 and combat.e["camp"] == 0 \
-		and not u["tourelle"] and plat.length() > 5.0 and _retour.is_empty() and (_mortel or _hasard.randf() < 0.35)
+		and not u["tourelle"] and plat.length() > 5.0 and _retour.is_empty() and (_mortel or _hasard.randf() < 0.5)
 	if cinema:
 		# Caméra à l'épaule du tireur, du côté dégagé.
 		_retour = [cible_camera, angle, inclinaison, distance]
@@ -1654,7 +1686,7 @@ func _deplacer_vue(d: Vector2) -> void:
 
 
 func _zoomer(f: float) -> void:
-	distance = clampf(distance * f, 8.0, 55.0)
+	distance = clampf(distance * f, 5.0, 55.0)
 
 
 ## Case désignée à l'écran : une unité d'abord, sinon le décor, sinon le sol.

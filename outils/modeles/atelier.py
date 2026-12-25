@@ -461,7 +461,7 @@ def fois(c, k):
 
 def matiere(nom, couleur, rugosite=0.6, metal=0.0, camo=None, camo_echelle=9.0, trame=0.0, trame_force=0.25,
             usure=0.0, usure_couleur=(0.42, 0.43, 0.45), usure_metal=1.0, salete=0.5, terre=0.0, rayures=0.0,
-            grain=0.0, variation=0.12, eclaircir=0.0, extra=None):
+            grain=0.0, variation=0.12, eclaircir=0.0, extra=None, gravure=None):
     """Matière complète : couleur, camouflage, trame du tissu, usure des arêtes, crasse des creux."""
     if nom in bpy.data.materials:
         return bpy.data.materials[nom]
@@ -476,6 +476,10 @@ def matiere(nom, couleur, rugosite=0.6, metal=0.0, camo=None, camo_echelle=9.0, 
     grand = k.bruit(7.0, 5.0, 0.6)
     coul = k.melange(1.0, coul, k.n("CombineColor", *[k.n("MapRange", grand, 0.3, 0.7, 1 - variation, 1 + variation)] * 3),
                      "MULTIPLY")
+    grave = None
+    if gravure is not None:
+        from gravure import noeuds
+        coul, *grave = noeuds(k, coul, *gravure)
     occ = k.n("AmbientOcclusion", Distance=0.035, samples=3, sortie=1)
     creux = k.math("SUBTRACT", 1.0, occ, borne=True)
     rug = rugosite
@@ -490,6 +494,9 @@ def matiere(nom, couleur, rugosite=0.6, metal=0.0, camo=None, camo_echelle=9.0, 
         hauteur = k.math("MULTIPLY", k.math("MULTIPLY", a, b), trame_force)
     if grain:
         g = k.math("MULTIPLY", k.bruit(260.0, 2.0), grain)
+        hauteur = g if hauteur is None else k.math("ADD", hauteur, g)
+    if grave:
+        g = k.math("MULTIPLY", grave[1], 2.0)
         hauteur = g if hauteur is None else k.math("ADD", hauteur, g)
     if usure:
         geo = k.n("NewGeometry", sortie=1)
@@ -506,6 +513,11 @@ def matiere(nom, couleur, rugosite=0.6, metal=0.0, camo=None, camo_echelle=9.0, 
         coul = k.melange(force, coul, usure_couleur)
         rug = k.n("Mix", force, rug, 0.36) if False else k.math("ADD", rugosite, k.math("MULTIPLY", force, 0.33 - rugosite))
         met = k.math("ADD", metal, k.math("MULTIPLY", force, usure_metal - metal))
+    if grave:
+        coul = k.melange(k.math("MULTIPLY", grave[2], 0.75), coul, (0.20, 0.21, 0.22))
+        met = k.math("MAXIMUM", met, k.math("MULTIPLY", grave[2], 0.8))
+        coul = k.melange(k.math("MULTIPLY", grave[0], 0.86), coul, (0.012, 0.012, 0.013))
+        rug = k.math("ADD", rug, k.math("MULTIPLY", grave[0], 0.25), borne=True)
     if eclaircir:
         # Arêtes et plis exposés, un peu délavés.
         geo = k.n("NewGeometry", sortie=7)
@@ -539,6 +551,15 @@ def matiere(nom, couleur, rugosite=0.6, metal=0.0, camo=None, camo_echelle=9.0, 
     return k.m
 
 
+def lumiere_apercu():
+    """Matière lumineuse des aperçus (le jeu a la sienne)."""
+    if "lumiere_apercu" in bpy.data.materials:
+        return bpy.data.materials["lumiere_apercu"]
+    k = Noeuds("lumiere_apercu")
+    k.n("OutputMaterial", k.n("Emission", (1.0, 0.55, 0.18), 5.0))
+    return k.m
+
+
 # --- Assemblage et cuisson ------------------------------------------------------------------------
 
 class Ouvrage:
@@ -548,6 +569,7 @@ class Ouvrage:
         self.nom = nom
         self.corps = corps
         self.pieces = []
+        self.cage = (0.012, 0.03)  # portée de la cuisson autour du modèle léger
         self.amovibles = set()  # groupes que le jeu peut masquer : ils ne cachent rien aux autres
         self.nus = []  # pièces sans cuisson : (objet, matière du jeu, poids, groupe)
         if corps is None:
@@ -580,7 +602,19 @@ class Ouvrage:
     def _peser(self, o, poids, noms):
         pts, _ = lire(o)
         n = len(pts)
-        if isinstance(poids, str) and poids == "corps":
+        if isinstance(poids, str) and poids == "corps" and hasattr(self, "poids_peau"):
+            o.data.calc_loop_triangles()
+            tr = [t.vertices[:] for t in o.data.loop_triangles]
+            w, trop = self.poids_peau(pts, tr)
+            if trop.any():
+                de = {o.data.loop_triangles[int(i)].polygon_index for i in np.flatnonzero(trop)}
+                bm = bmesh.new()
+                bm.from_mesh(o.data)
+                bm.faces.ensure_lookup_table()
+                bmesh.ops.delete(bm, geom=[bm.faces[i] for i in de], context="FACES_ONLY")
+                bm.to_mesh(o.data)
+                bm.free()
+        elif isinstance(poids, str) and poids == "corps":
             w = np.array([self.poids_en(p) for p in pts])
         elif isinstance(poids, str) and poids == "bloc":
             w = np.repeat(self.poids_en(pts.mean(axis=0))[None], n, axis=0)
@@ -709,7 +743,7 @@ class Ouvrage:
                 o.select_set(True)
                 bpy.context.view_layer.objects.active = o
                 bpy.ops.object.bake(type="NORMAL" if passe == "n" else "EMIT", use_selected_to_active=True,
-                                    cage_extrusion=0.012, max_ray_distance=0.03, margin=0, use_clear=False,
+                                    cage_extrusion=self.cage[0], max_ray_distance=self.cage[1], margin=0, use_clear=False,
                                     normal_space="TANGENT")
                 o.hide_render = True
                 if os.environ.get("VIGIE_CHRONO"):

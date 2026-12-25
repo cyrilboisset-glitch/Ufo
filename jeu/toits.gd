@@ -522,8 +522,9 @@ func _lanternes(b: Dictionary) -> void:
 			m.mesh = a.finir()
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(m)
-			if _nuit and not Matieres.petit:
+			if _nuit and not Matieres.sobre:
 				var l := OmniLight3D.new()
+				l.light_specular = 0.3
 				l.light_color = Color(1.0, 0.62, 0.28)
 				l.light_energy = 2.2
 				l.omni_range = 5.0
@@ -568,8 +569,9 @@ func _enseigne(b: Dictionary) -> void:
 			var fond := MeshInstance3D.new()
 			fond.mesh = a.finir()
 			n.add_child(fond)
-			if _nuit and not Matieres.petit:
+			if _nuit and not Matieres.sobre:
 				var lueur := OmniLight3D.new()
+				lueur.light_specular = 0.3
 				lueur.light_color = Matieres.LUMINEUX[neon][0]
 				lueur.light_energy = 1.6
 				lueur.omni_range = 5.5
