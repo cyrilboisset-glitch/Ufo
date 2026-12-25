@@ -71,6 +71,19 @@ static func _roche(taille: String, biome: String) -> String:
 	return ("roc_sable_" if biome == "desert" else "roc_") + taille
 
 
+## Couvert bas d'une case, selon le lieu.
+const CAISSES := {
+	"village": ["pile_caisses", "tonneaux", "caisses_mili", "tonneaux"],
+	"foret": ["pile_caisses", "caisses_mili", "tonneaux"],
+	"desert": ["caisses_mili", "sacs_ciment", "tonneaux", "pile_caisses"],
+	"ville": ["poubelles", "sacs_ciment", "pile_caisses", "poubelles", "caisses_mili"],
+	"industriel": ["barils", "sacs_ciment", "outillage", "barils", "pile_caisses"],
+	"base": ["barils", "caisses_mili", "outillage", "caisses_mili"],
+	"nid": ["barils", "caisses_mili"],
+	"fosse": ["barils", "caisses_mili"],
+}
+
+
 # --- Objets des cases ---------------------------------------------------------------
 
 static func _cloison(carte: Dictionary, p: Vector3i) -> bool:
@@ -160,13 +173,12 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 			if o == Carte.Obj.PORTE_OUVERTE:
 				battant.rotation.y = PI / 2.0
 		Carte.Obj.CAISSE:
-			var tirage := rng.randf()
-			var modele := "pile_caisses"
-			if tirage < (0.45 if biome in ["base", "industriel", "nid", "fosse"] else 0.15):
-				modele = "barils"
-			elif tirage < (0.9 if biome in ["base", "nid", "fosse"] else 0.6):
-				modele = "caisses_mili"
-			poser(n, modele, Vector3.ZERO, quart + rng.randf_range(-0.22, 0.22), rng.randf_range(0.95, 1.06))
+			var choix: Array = CAISSES.get(biome, CAISSES["base"])
+			var tour := rng.randf_range(-0.22, 0.22)
+			if Carte.sol(carte, p) == 5 and biome in ["village", "foret", "ville"]:
+				choix = ["commode", "table", "table", "pile_caisses"] # une maison est meublée
+				tour *= 0.2
+			poser(n, choix[rng.randi() % choix.size()], Vector3.ZERO, quart + tour, rng.randf_range(0.95, 1.06))
 		Carte.Obj.GROS:
 			_gros(n, carte, p, biome, rng, quart, libre, roc)
 		Carte.Obj.ARBRE:
@@ -243,7 +255,8 @@ static func _suite(carte: Dictionary, p: Vector3i, d: Vector3i) -> Array:
 static func _gros(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, rng: RandomNumberGenerator,
 		quart: float, libre: float, roc: Dictionary) -> void:
 	if Carte.sol(carte, p) == 5 and biome != "industriel":
-		poser(n, "etagere" if biome == "ville" else "foin", Vector3.ZERO, quart)
+		var meubles: Array = ["etagere", "biblio"] if biome == "ville" else ["foin", "biblio"]
+		poser(n, meubles[rng.randi() % 2], Vector3.ZERO, quart)
 		return
 	match biome:
 		"ville", "industriel":

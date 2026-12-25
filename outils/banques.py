@@ -46,6 +46,8 @@ TEXTURES = {
 # Peinture d'origine trop vive, remplacée (le métal nu et la rouille sont gardés).
 REPEINT = {"baril_a": (0.33, 0.38, 0.24), "baril_b": (0.34, 0.37, 0.40)}
 
+# Couleurs trop vives pour l'ambiance : part de gris ajoutée.
+TERNIR = {"ciment": 0.72}
 # matière des modèles scannés : (ressource, carte de couleur, découpe par transparence)
 MATIERES_MODELES = {
     "caisse": ("wooden_crate_02", "Diffuse", False),
@@ -69,6 +71,14 @@ MATIERES_MODELES = {
     "borne": ("fire_hydrant", "aged_diff", False),
     "carton": ("cardboard_box_01", "Diffuse", False),
     "groupe": ("portable_generator", "Diffuse", False),
+    "tonneau": ("wine_barrel_01", "Diffuse", False),
+    "ciment": ("cement_bag", "Diffuse", False),
+    "servante": ("metal_tool_chest", "Diffuse", False),
+    "poubelle": ("metal_trash_can", "Diffuse", False),
+    "commode": ("painted_wooden_cabinet", "Diffuse", False),
+    "chaise": ("WoodenChair_01", "Diffuse", False),
+    "biblio": ("wooden_bookshelf_worn", "Diffuse", False),
+    "table": ("WoodenTable_03", "Diffuse", False),
 }
 
 
@@ -166,6 +176,9 @@ def matiere_modele(cache, cle):
     ident, carte, decoupe = MATIERES_MODELES[cle]
     d = fiche(cache, ident)["files"]
     couleur = image(cache, d, [carte])
+    if cle in TERNIR:
+        lum = (couleur @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+        couleur = couleur + (lum * np.array([1.04, 1.0, 0.92], np.float32) - couleur) * TERNIR[cle]
     if cle in REPEINT:
         lum = couleur @ np.array([0.299, 0.587, 0.114], np.float32)
         # Peinture bleue : là où le bleu domine nettement le rouge.

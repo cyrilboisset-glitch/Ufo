@@ -24,12 +24,29 @@ RESSOURCES = {
     "reverbere": "street_lamp_01", "sac_poubelle": "trashbag", "pneu": "old_tyre", "coffret": "utility_box_01",
     "caisse_mili": "old_military_crate", "jerrican": "metal_jerrycan", "plaque": "water_manhole_cover",
     "borne": "fire_hydrant", "carton": "cardboard_box_01", "groupe": "portable_generator",
+    "tonneau": "wine_barrel_01", "ciment": "cement_bag", "servante": "metal_tool_chest",
+    "poubelle": "metal_trash_can", "commode": "painted_wooden_cabinet",
+    "chaise": "WoodenChair_01", "biblio": "wooden_bookshelf_worn", "table": "WoodenTable_03",
 }
 
 
 def p(matiere, noeud, taille, pos=(0, 0, 0), lacet=0.0, tris=800):
     """Une pièce : nœud(s) du fichier, encombrement (l, h, p) ou None sur un axe."""
     return (matiere, noeud, taille, pos, lacet, tris)
+
+
+def sacs_empiles():
+    """Cinq rangs de sacs croisés, un peu affaissés."""
+    rng = random.Random(12)
+    pieces = []
+    for rang in range(5):
+        for k in range(3 if rang < 4 else 2):
+            en_long = rang % 2 == 0
+            pos = ((k - 1) * 0.44, rang * 0.172, 0.0) if en_long else (0.0, rang * 0.172, (k - 1) * 0.36)
+            pieces.append(p("ciment", "cement_bag", (0.50, 0.20, 0.98) if en_long else (0.44, 0.20, 1.28),
+                            (pos[0] + rng.uniform(-0.03, 0.03), pos[1], pos[2] + rng.uniform(-0.03, 0.03)),
+                            (0.0 if en_long else math.pi / 2) + rng.uniform(-0.05, 0.05), 190))
+    return pieces
 
 
 def cailloux(matiere, noeuds, graine):
@@ -103,6 +120,21 @@ MODELES = {
     "cartons": [p("carton", "cardboard_box_01", (0.42, 0.40, 0.54), (-0.14, 0, 0.0), 0.3, 260),
                 p("carton", "cardboard_box_01", (0.36, 0.30, 0.44), (0.28, 0, 0.12), 1.2, 260)],
     "groupe": [p("groupe", "portable_generator", (1.30, 0.98, 0.95), tris=2600)],
+    "tonneaux": [p("tonneau", "wine_barrel_01", (None, 0.94, None), (-0.33, 0, -0.26), 0.3, 1100),
+                 p("tonneau", "wine_barrel_01", (None, 0.94, None), (0.36, 0, -0.16), 2.1, 1100),
+                 p("tonneau", "wine_barrel_01", (None, 0.80, None), (-0.05, 0, 0.36), 4.0, 900)],
+    "sacs_ciment": sacs_empiles(),
+    "outillage": [p("caisse", CAISSE, (0.98, 0.45, 0.46), (0, 0, -0.23), 0.03, 480),
+                  p("caisse", CAISSE, (0.98, 0.45, 0.46), (0.02, 0, 0.24), math.pi - 0.05, 480),
+                  p("servante", "metal_tool_chest", (0.74, 0.62, 0.46), (-0.10, 0.45, 0.02), 0.22, 1900),
+                  p("jerrican", "metal_jerrycan", (None, 0.46, None), (0.62, 0, 0.10), 1.3, 420)],
+    "poubelles": [p("poubelle", "metal_trash_can!rust", (None, 0.98, None), (-0.34, 0, 0.02), 0.2, 1200),
+                  p("poubelle", "metal_trash_can!rust", (None, 0.98, None), (0.36, 0, -0.10), 1.9, 1200),
+                  p("sac_poubelle", "trashbag", (None, 0.44, None), (0.05, -0.02, 0.42), 2.6, 380)],
+    "commode": [p("commode", "painted_wooden_cabinet", (1.25, 1.02, 0.60), tris=1700)],
+    "table": [p("table", "WoodenTable_03", (1.36, 0.88, 0.66), (0, 0, -0.10), 0.0, 1500),
+              p("chaise", "WoodenChair_01", (0.44, 1.02, 0.46), (0.18, 0, 0.42), math.pi - 0.25, 1500)],
+    "biblio": [p("biblio", "wooden_bookshelf_worn", (1.38, 2.02, 0.56), tris=2600)],
 }
 
 
@@ -114,7 +146,8 @@ def importer(cache, ressource):
 
 def piece(sources, spec, matiere):
     cle, noeud, taille, pos, lacet, tris = spec
-    choisis = [o for o in sources[RESSOURCES[cle]] if o.name.startswith(noeud)]
+    noeud, _, sauf = noeud.partition("!")  # « nom!mot » : sans les pièces qui contiennent ce mot
+    choisis = [o for o in sources[RESSOURCES[cle]] if o.name.startswith(noeud) and not (sauf and sauf in o.name)]
     if not choisis:
         raise SystemExit(f"nœud introuvable : {noeud} dans {[o.name for o in sources[RESSOURCES[cle]]]}")
     copies = []

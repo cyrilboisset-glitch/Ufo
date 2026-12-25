@@ -42,7 +42,7 @@ void fragment() {
 	float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	vec3 arc = 0.5 + 0.5 * cos(6.2832 * (face * 0.9 + n * 0.25 + vec3(0.02, 0.36, 0.62)));
 	arc = mix(arc, lueur.rgb, 0.45);
-	ALBEDO = mix(teinte * 0.9 * (1.0 - 0.7 * etat.b), arc * 0.34, coque * 0.75);
+	ALBEDO = mix(teinte * 0.9 * (1.0 - 0.7 * etat.b), arc * 0.24, coque * 0.62);
 	METALLIC = coque * 0.8;
 	AO = etat.r;
 	AO_LIGHT_AFFECT = 0.35;
