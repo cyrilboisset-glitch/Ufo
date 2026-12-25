@@ -162,12 +162,28 @@ void fragment() {
 	couleur /= total;
 	normale /= total;
 	orm /= total;
+	vec3 lueur = vec3(0.0);
 	if (principal == 7) {
 		// Chair du nid : terne, humide, les veines ne luisent que par endroits.
 		float gris = dot(couleur, vec3(0.3, 0.59, 0.11));
 		float eveil = smoothstep(0.5, 0.75, texture(bruit, pos.xz * 0.05).g);
-		couleur = mix(mix(vec3(gris), couleur, 0.35) * vec3(0.62, 0.50, 0.58), couleur * 0.9, eveil * 0.7);
-		orm.g *= 0.7;
+		float nervure = smoothstep(0.16, 0.42, couleur.b) * eveil;
+		// Membrane plus claire que les parois : on voit d'un coup d'œil où l'on peut marcher.
+		couleur = mix(mix(vec3(gris), couleur, 0.22) * vec3(1.35, 1.02, 1.0), couleur * 0.8, eveil * 0.30);
+		lueur = vec3(0.16, 0.62, 0.72) * nervure * (0.55 + 0.45 * sin(TIME * 1.3 + pos.x * 0.7 + pos.z * 0.4 + b.r * 6.0));
+		orm.g = mix(0.82, 0.34, smoothstep(0.58, 0.66, texture(bruit, pos.xz * 0.07 + 0.4).r)); // mat, avec des plaques humides
+	}
+	if (principal == 3) {
+		// Rides du vent par bancs, croûtes pâles et creux caillouteux plus sombres.
+		vec2 v = vec2(0.86, 0.51);
+		float banc = smoothstep(0.44, 0.60, texture(bruit, pos.xz * 0.037 + 0.17).g);
+		float onde = dot(pos.xz, v) * 15.0 + (texture(bruit, pos.xz * 0.06).r - 0.5) * 34.0;
+		float fin = 1.0 - smoothstep(0.10, 0.5, fwidth(onde) * 0.32);
+		normale.xy += v * cos(onde) * 0.16 * banc * fin;
+		couleur *= 1.0 + 0.10 * sin(onde) * banc * fin;
+		float croute = smoothstep(0.50, 0.66, texture(bruit, pos.xz * 0.021 + 0.6).b);
+		float gris3 = dot(couleur, vec3(0.3, 0.59, 0.11));
+		couleur = mix(couleur, mix(vec3(gris3), couleur, 0.45) * vec3(1.28, 1.20, 1.10), croute * 0.8);
 	}
 	// Grandes nuances pour casser la répétition.
 	couleur *= 0.78 + 0.44 * b.b;
@@ -250,6 +266,7 @@ void fragment() {
 		}
 	}
 
+	EMISSION = lueur;
 	ALBEDO = couleur;
 	ROUGHNESS = max(rugosite, principal == 8 ? 0.30 : 0.14); // jamais de miroir : la lune éblouirait
 	METALLIC = metallique;

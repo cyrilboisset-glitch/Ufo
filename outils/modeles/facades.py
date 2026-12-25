@@ -357,18 +357,20 @@ def oeufs():
 
 
 def liane():
-    """Tendons luisants qui courent au sol et remontent sur les parois du nid."""
+    """Tendons qui montent du sol et passent par-dessus une paroi du nid."""
     m = Modele("tendons")
     rng = random.Random(33)
-    for i in range(5):
-        a = rng.random() * TAU
-        pts, p, c = [], vec(math.cos(a) * 0.1, 0.02, math.sin(a) * 0.1), a
-        for _ in range(7):
-            pts.append(vec(p.x, 0.02 + 0.03 * rng.random(), p.z))
-            c += rng.uniform(-0.6, 0.6)
-            p = p + vec(math.cos(c), 0, math.sin(c)) * 0.17
-        m.ajouter("chair_sombre", tube(pts, [0.05, 0.045, 0.04, 0.035, 0.028, 0.02, 0.006], 7))
-    m.ajouter("veine", tube([(0.0, 0.05, 0.0), (0.2, 0.07, 0.15), (0.45, 0.05, 0.2), (0.7, 0.03, 0.42)], [0.014, 0.012, 0.01, 0.003], 5))
+    voie = [(0.95, 0.02), (0.55, 0.05), (0.27, 0.16), (0.15, 0.62), (0.12, 1.15), (0.02, 1.68), (-0.24, 2.12), (-0.62, 2.28), (-1.05, 2.20)]
+    for i in range(6):
+        x = -0.62 + i * 0.25 + rng.uniform(-0.07, 0.07)
+        k = rng.uniform(0.6, 1.25)
+        coupe = rng.choice([9, 9, 8, 7])
+        pts = [(x + rng.uniform(-0.09, 0.09) + (0.22 * (1 - j / 3) * (1 if i % 2 else -1) if j < 3 else 0), y + 0.02, z) for j, (z, y) in enumerate(voie[:coupe])]
+        ep = [0.012, 0.05, 0.085, 0.075, 0.062, 0.058, 0.05, 0.036, 0.008][:coupe]
+        ep[-1] = 0.008
+        m.ajouter("chair_sombre", bruiter(tube(pts, [e * k for e in ep], 8), 0.018, 8, i), teinte=rng.uniform(0.75, 1.1))
+    for x, h in ((-0.3, 0.42), (0.36, 0.30), (0.12, 0.62)):
+        m.ajouter("oeuf", ellipsoide((0.075, 0.095, 0.075), (x, h, 0.24), 10, 8))
     return m
 
 

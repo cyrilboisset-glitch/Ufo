@@ -11,6 +11,7 @@ const Donnees := preload("res://regles/donnees.gd")
 const Personnage := preload("res://jeu/personnage.gd")
 const Effets := preload("res://jeu/effets.gd")
 const Toits := preload("res://jeu/toits.gd")
+const Massif := preload("res://jeu/massif.gd")
 const Options := preload("res://jeu/options.gd")
 const Terrain := preload("res://jeu/terrain.gd")
 const Aides := preload("res://jeu/aides.gd")
@@ -81,6 +82,7 @@ var _retour: Array = [] # cadrage à retrouver après un plan de cinéma
 var _restes: Array = [] # éclats qui jonchent le sol
 var _panaches := 0
 var _toits := Toits.new()
+var _massif: Node3D
 var _guet := 0.0 # temps avant le prochain contrôle des toits
 var _allure := Engine.time_scale # vitesse normale du temps, à retrouver après un ralenti
 
@@ -110,12 +112,19 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 		rampe = Rect2(_centre_transport() - Vector2(3.6, 4.2), Vector2(7.2, 8.0))
 	Decors.parsemer(_etages, carte, e["biome"], _terrain, rampe)
 	Decors.horizon(self, carte, e["biome"], _terrain)
+	if Massif.concerne(e["biome"]):
+		_massif = Massif.new()
+		_etages[0].add_child(_massif)
+		_massif.batir(carte, e["biome"])
 	add_child(_toits)
 	_toits.batir(carte, e["biome"], nuit, _cases)
 	for b: Dictionary in _toits.batiments:
 		_garnir(b)
 	_creer_transport()
 	_creer_lampes()
+	if not Effets.simple:
+		_creer_nappe(carte)
+		_creer_lointains(carte)
 	for u: Dictionary in e["unites"]:
 		_creer_unite(u)
 	_creer_zones()
@@ -346,6 +355,8 @@ func _construire_case(p: Vector3i) -> void:
 		var b := _toits.couvert(p)
 		if not b.is_empty() and p.z == 0:
 			b["ouvert"] = true # un mur est tombé : on voit dedans
+		if _massif:
+			_massif.refaire(p)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = k * 2654435761 + 7
 	Decors.case(n, carte, p, combat.e["biome"], nuit, rng)
@@ -519,8 +530,77 @@ func _creer_brume() -> void:
 	add_child(_brume)
 
 
+## Brume des bois, vapeurs du nid, neige et sable qui filent au ras du sol.
+const NAPPES := { # teinte, vent, étirement, couverture, hauteur
+	"foret": [Color(0.42, 0.52, 0.56, 0.34), Vector2(0.5, 0.2), 1.6, 0.52, 0.55],
+	"nid": [Color(0.38, 0.30, 0.62, 0.30), Vector2(0.25, 0.35), 1.2, 0.50, 0.45],
+	"fosse": [Color(0.62, 0.82, 0.95, 0.26), Vector2(3.2, 1.1), 4.0, 0.50, 0.35],
+	"village": [Color(0.66, 0.76, 0.92, 0.24), Vector2(3.0, -0.9), 4.5, 0.48, 0.35],
+	"desert": [Color(0.90, 0.70, 0.48, 0.26), Vector2(5.0, 1.4), 5.0, 0.48, 0.40],
+	"industriel": [Color(0.50, 0.58, 0.66, 0.20), Vector2(0.6, 0.3), 1.8, 0.46, 0.50],
+}
+
+func _creer_nappe(carte: Dictionary) -> void:
+	var n: Array = NAPPES.get(combat.e["biome"], [])
+	if n.is_empty():
+		return
+	var plan := PlaneMesh.new()
+	plan.size = Vector2(carte["w"] + 40, carte["h"] + 40) * C
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://jeu/nappe.gdshader")
+	m.set_shader_parameter("bruit", Matieres.texture("bruit"))
+	var teinte: Color = n[0]
+	if nuit:
+		teinte = Color(teinte.r * 0.42, teinte.g * 0.46, teinte.b * 0.55, teinte.a)
+	m.set_shader_parameter("teinte", teinte)
+	m.set_shader_parameter("vent", n[1])
+	m.set_shader_parameter("etire", n[2])
+	m.set_shader_parameter("couverture", n[3])
+	m.render_priority = -5
+	var v := MeshInstance3D.new()
+	v.mesh = plan
+	v.material_override = m
+	v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	v.position = Vector3(carte["w"] * C / 2.0, n[4], carte["h"] * C / 2.0)
+	add_child(v)
+
+
+## Au loin : colonnes de fumée et incendies en ville ; vapeur des bouches d'égout tout près.
+func _creer_lointains(carte: Dictionary) -> void:
+	var b: String = combat.e["biome"]
+	if not b in ["ville", "industriel"]:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var milieu := Vector3(carte["w"] * C / 2.0, 0, carte["h"] * C / 2.0)
+	for i in 5 if b == "ville" else 3:
+		var a := TAU * (i + rng.randf_range(0.1, 0.7)) / 5.0
+		var p := milieu + Vector3(cos(a), 0, sin(a)) * (milieu.length() + rng.randf_range(10.0, 20.0))
+		add_child(Effets.panache(p, 3.6, 17.0, Color(0.10, 0.09, 0.10, 0.55)))
+		if nuit:
+			var l := OmniLight3D.new()
+			l.light_color = Color(1.0, 0.34, 0.08)
+			l.light_energy = 9.0
+			l.omni_range = 15.0
+			l.light_volumetric_fog_energy = 1.2
+			l.position = p + Vector3(0, 2.5, 0)
+			add_child(l)
+			var vacille := l.create_tween().set_loops()
+			for v in 6:
+				vacille.tween_property(l, "light_energy", rng.randf_range(6.0, 12.0), rng.randf_range(0.08, 0.22))
+	var reste := 5
+	for essai in 300:
+		var q := Vector3i(rng.randi() % int(carte["w"]), rng.randi() % int(carte["h"]), 0)
+		if reste == 0:
+			break
+		if Carte.sol(carte, q) == 4 and Carte.objet(carte, q) == 0:
+			reste -= 1
+			Decors.poser(_etages[0], "regard", monde(q) + Vector3(0, 0.012, 0), rng.randf() * TAU)
+			add_child(Effets.panache(monde(q) + Vector3(0, 0.1, 0), 0.6, 2.6, Color(0.55, 0.58, 0.64, 0.16)))
+
+
 func _creer_meteo() -> void:
-	var meteo: String = biome["meteo"]
+	var meteo: String = biome["meteo"] if combat.e["biome"] != "nid" else "spores"
 	var grain := QuadMesh.new()
 	var matiere := StandardMaterial3D.new()
 	matiere.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -540,6 +620,25 @@ func _creer_meteo() -> void:
 			chute.initial_velocity_max = 2.2
 			chute.gravity = Vector3(0.1, -0.3, 0)
 			_meteo.lifetime = 7.0
+		"spores":
+			grain.size = Vector2(0.07, 0.07)
+			matiere.albedo_texture = Effets.rond()
+			matiere.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			matiere.vertex_color_use_as_albedo = true
+			matiere.albedo_color = Color(0.9, 1.0, 1.0, 0.9)
+			matiere.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			chute.direction = Vector3(0.2, 1, 0.1)
+			chute.spread = 60.0
+			chute.initial_velocity_min = 0.05
+			chute.initial_velocity_max = 0.35
+			chute.gravity = Vector3(0.0, 0.02, 0)
+			chute.scale_min = 0.3
+			chute.scale_max = 1.2
+			chute.color_initial_ramp = _teintes_spores()
+			chute.color_ramp = _apparition()
+			chute.emission_box_extents = Vector3(24, 3.0, 24)
+			chute.emission_shape_offset = Vector3(0, -9.0, 0)
+			_meteo.lifetime = 9.0
 		"sable":
 			grain.size = Vector2(0.35, 0.012)
 			matiere.albedo_color = Color(0.85, 0.65, 0.4, 0.3)
@@ -565,10 +664,29 @@ func _creer_meteo() -> void:
 	grain.material = matiere
 	_meteo.process_material = chute
 	_meteo.draw_pass_1 = grain
-	_meteo.amount = 4000
+	_meteo.amount = 4000 if meteo != "spores" else 900
 	_meteo.preprocess = _meteo.lifetime
 	_meteo.visibility_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 30, 80))
 	add_child(_meteo)
+
+
+static func _teintes_spores() -> GradientTexture1D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	g.colors = PackedColorArray([Color(0.2, 0.9, 1.0), Color(0.6, 0.35, 1.0), Color(0.4, 1.0, 0.8)])
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	return t
+
+
+## Naît et s'éteint en douceur.
+static func _apparition() -> GradientTexture1D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 0.7, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	return t
 
 
 # --- Visibilité -------------------------------------------------------------------

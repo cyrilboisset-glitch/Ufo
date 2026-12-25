@@ -99,7 +99,6 @@ const LUMINEUX := {
 	"neon_bleu": [Color(0.16, 0.62, 1.0), 4.0],
 	"neon_vert": [Color(0.18, 1.0, 0.46), 3.4],
 	"neon_ambre": [Color(1.0, 0.52, 0.12), 4.0],
-	"oeuf": [Color(0.42, 0.95, 0.70), 0.55],
 	"voyant_rouge": [Color(1.0, 0.18, 0.12), 3.5],
 	"voyant_vert": [Color(0.15, 1.0, 0.4), 3.0],
 	"phare": [Color(1.0, 0.94, 0.82), 6.0],
@@ -201,7 +200,7 @@ static func materiau(nom: String) -> Material:
 static func connait(nom: String) -> bool:
 	return nom.begins_with("photo_") or nom.begins_with("m_") or DEFINITIONS.has(nom) or LUMINEUX.has(nom) \
 		or nom in ["vitre", "vitrage", "vitre_sombre", "eau", "jet", "glacon", "sapin", "feuillage", "palme", "douille",
-		"brin", "brin_sec"]
+		"brin", "brin_sec", "oeuf"]
 
 
 static func _decor(m: ShaderMaterial, usure: float, depose := true) -> void:
@@ -216,6 +215,11 @@ static func _decor(m: ShaderMaterial, usure: float, depose := true) -> void:
 	if _abri:
 		m.set_shader_parameter("abri", _abri)
 		m.set_shader_parameter("abri_dims", _abri_dims)
+
+
+## Donne à une matière faite ailleurs la saleté, la neige et la pluie du décor.
+static func habiller(m: ShaderMaterial, usure: float) -> void:
+	_decor(m, usure)
 
 
 static func _feuillage(motif: String, teinte: Color, travers: Color, seuil: float, vent: float) -> ShaderMaterial:
@@ -340,6 +344,11 @@ static func _creer(nom: String) -> Material:
 		return atlas(nom)
 	if nom.begins_with("photo_"):
 		return _photo(nom.trim_prefix("photo_"))
+	if nom == "oeuf":
+		var oeuf := ShaderMaterial.new()
+		oeuf.shader = preload("res://jeu/oeuf.gdshader")
+		oeuf.set_shader_parameter("bruit", texture("bruit"))
+		return oeuf
 	if not petit:
 		match nom:
 			"sapin":

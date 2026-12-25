@@ -16,7 +16,7 @@ const PAROIS: Array[int] = [Carte.Obj.MUR, Carte.Obj.FENETRE, Carte.Obj.PORTE, C
 const TOITS := {"village": "neige", "foret": "bardeau", "desert": "terre", "ville": "plat", "industriel": "tole"}
 const ENSEIGNES := ["CAFÉ", "HÔTEL", "BAR", "PHARMACIE", "LAVERIE", "TABAC", "LIBRAIRIE", "CINÉMA", "GARAGE"]
 const NEONS := ["neon_rose", "neon_bleu", "neon_vert", "neon_ambre"]
-const PART_EXPLOREE := 0.34 # part des pièces vues à partir de laquelle le toit disparaît
+const PART_EXPLOREE := 0.6 # part des pièces vues à partir de laquelle le toit disparaît
 
 static var _lettrage: FontFile
 
@@ -125,6 +125,8 @@ func batir(carte: Dictionary, biome: String, nuit: bool, cases: Dictionary) -> v
 				_tole(a, b)
 			_:
 				_terrasse(a, b)
+		if biome in ["village", "foret", "desert"]:
+			_lanternes(b)
 		var m := MeshInstance3D.new()
 		m.mesh = a.finir()
 		b["noeud"].add_child(m)
@@ -495,6 +497,41 @@ static func _police() -> FontFile:
 		_lettrage = FontFile.new()
 		_lettrage.data = FileAccess.get_file_as_bytes("res://polices/barlow_condensed_600.police")
 	return _lettrage
+
+
+## Lanterne à côté de chaque porte d'entrée.
+func _lanternes(b: Dictionary) -> void:
+	var n := 0
+	for q: Vector2i in b["murs"]:
+		var p := Vector3i(q.x, q.y, 0)
+		if n >= 2 or not Carte.objet(_carte, p) in [Carte.Obj.PORTE, Carte.Obj.PORTE_OUVERTE]:
+			continue
+		for d: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, -1)]:
+			if b["cases"].has(q + d) or not Carte.dans(_carte, p + Vector3i(d.x, d.y, 0)):
+				continue
+			n += 1
+			var a := Assemblage.new()
+			var o := Vector3(q.x * C + d.y * 0.72, 1.85, q.y * C + d.x * 0.72) + Vector3(d.x, 0, d.y) * 0.42
+			a.boite("acier_sombre", o + Vector3(0, 0.15, 0), Vector3(0.20, 0.04, 0.20))
+			a.boite("acier_sombre", o + Vector3(0, -0.14, 0), Vector3(0.16, 0.03, 0.16))
+			a.poutre("acier_sombre", o + Vector3(0, 0.19, 0), o + Vector3(-d.x * 0.3, 0.19, -d.y * 0.3), 0.03, 0.03)
+			for sx: float in [-0.065, 0.065]:
+				for sz: float in [-0.065, 0.065]:
+					a.boite("acier_sombre", o + Vector3(sx, 0, sz), Vector3(0.018, 0.27, 0.018))
+			a.boite("lampe" if _nuit else "vitre", o, Vector3(0.11, 0.23, 0.11))
+			var m := MeshInstance3D.new()
+			m.mesh = a.finir()
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(m)
+			if _nuit and not Matieres.petit:
+				var l := OmniLight3D.new()
+				l.light_color = Color(1.0, 0.62, 0.28)
+				l.light_energy = 2.2
+				l.omni_range = 5.0
+				l.light_volumetric_fog_energy = 1.0
+				l.position = o + Vector3(d.x, 0, d.y) * 0.25
+				add_child(l)
+			break
 
 
 ## Enseigne au néon au-dessus d'une porte donnant sur la rue.

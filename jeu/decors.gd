@@ -226,6 +226,10 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 		_ruine(n, carte, p, ruines[Carte.index(carte, p)], biome, rng, o == Carte.Obj.EPAVE)
 		return
 	match o:
+		Carte.Obj.MUR when biome in ["nid", "fosse"] and p.z == 0:
+			pass # paroi continue, faite par jeu/massif.gd
+		Carte.Obj.MUR_FORT when biome in ["nid", "fosse"] and p.z == 0:
+			pass
 		Carte.Obj.MUR:
 			_mur(n, carte, p, style[0], enneige)
 			_habiller(n, carte, p, o, biome, rng)
@@ -240,7 +244,7 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 				_mur(n, carte, p, "coque", false)
 		Carte.Obj.FENETRE:
 			_habiller(n, carte, p, o, biome, rng)
-			var allumee := nuit and biome in ["village", "ville"] and rng.randf() < 0.4
+			var allumee := nuit and biome in ["village", "ville", "foret"] and rng.randf() < 0.45
 			poser(n, "fenetre_" + style[0], Vector3.ZERO, _axe(carte, p), 1.0, {"vitre": "fenetre_allumee"} if allumee else {})
 			if allumee and not Matieres.petit and fenetres_eclairees < 14:
 				fenetres_eclairees += 1
@@ -450,11 +454,11 @@ static func _habiller(n: Node3D, carte: Dictionary, p: Vector3i, o: int, biome: 
 static func _details(sol: int, biome: String) -> Array:
 	match sol:
 		1:
-			return [["touffe", 0.7, 3, {}], ["touffe_haute", 0.25, 1, {}], ["cailloux_p", 0.14, 1, {}], ["fougere", 0.06, 1, {}]]
+			return [["touffe", 0.85, 4, {}], ["touffe_haute", 0.42, 2, {}], ["cailloux_p", 0.12, 1, {}], ["fougere", 0.10, 1, {}]]
 		2:
 			return [["neige_tas", 0.06, 1, {}], ["cailloux_p", 0.03, 1, {}], ["touffe", 0.1, 1, {"brin": "brin_sec"}]]
 		3:
-			return [["cailloux_sable", 0.18, 1, {}], ["touffe", 0.08, 2, {"brin": "brin_sec"}]]
+			return [["cailloux_sable", 0.20, 1, {}], ["touffe", 0.12, 2, {"brin": "brin_sec"}], ["touffe_haute", 0.07, 1, {"brin": "brin_sec"}]]
 		4, 9:
 			if biome == "base":
 				return [["debris", 0.02, 1, {}]]
@@ -496,6 +500,8 @@ static func parsemer(etages: Array, carte: Dictionary, biome: String, terrain: R
 						lots[cle][2].append(Transform3D(base, Vector3(px, z * H + sol, pz)))
 				if z == 0 and biome in ["ville", "industriel"]:
 					_adosser(lots, carte, p, rng)
+				elif z == 0 and biome == "nid":
+					_couver(etages[0], lots, carte, p, rng)
 		for cle: String in lots:
 			var lot: Array = lots[cle]
 			_semer(etages[z], lot[0], lot[1], lot[2], lot[0] in ["sacs", "cartons", "coffret", "pneus", "borne"])
@@ -515,6 +521,33 @@ static func _adosser(lots: Dictionary, carte: Dictionary, p: Vector3i, rng: Rand
 		var cote := rng.randf_range(-0.4, 0.4)
 		var o := Vector3((p.x + d.x * ecart) * C + d.y * cote, 0.0, (p.y + d.y * ecart) * C + d.x * cote)
 		lots[quoi][2].append(Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + PI), o))
+		return
+
+
+## Nid : tendons qui courent sur les parois et grappes d'œufs à leur pied.
+static func _couver(etage: Node3D, lots: Dictionary, carte: Dictionary, p: Vector3i, rng: RandomNumberGenerator) -> void:
+	var tirage := rng.randf()
+	if tirage > 0.42:
+		return
+	for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]:
+		if not Carte.dans(carte, p + d) or not Carte.objet(carte, p + d) in [Carte.Obj.MUR, Carte.Obj.MUR_FORT]:
+			continue
+		var quoi := "tendons" if tirage > 0.13 else "oeufs"
+		if not lots.has(quoi):
+			lots[quoi] = [quoi, {}, []]
+		var cote := rng.randf_range(-0.45, 0.45)
+		var ecart := 0.50 if quoi == "tendons" else 0.36
+		var o := Vector3((p.x + d.x * ecart) * C + d.y * cote, 0.0, (p.y + d.y * ecart) * C + d.x * cote)
+		var taille := rng.randf_range(0.9, 1.25) if quoi == "tendons" else rng.randf_range(0.6, 0.95)
+		lots[quoi][2].append(Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)).scaled(Vector3.ONE * taille), o))
+		if quoi == "oeufs" and not Matieres.petit and lots[quoi][2].size() % 2 == 1 and lots[quoi][2].size() < 28:
+			var l := OmniLight3D.new()
+			l.light_color = Color(0.30, 0.95, 0.85)
+			l.light_energy = 1.3
+			l.omni_range = 4.2
+			l.light_specular = 0.6
+			l.position = o + Vector3(-d.x * 0.35, 0.75, -d.y * 0.35)
+			etage.add_child(l)
 		return
 
 
