@@ -201,7 +201,12 @@ func _creer_ambiance() -> void:
 	_env.glow_bloom = 0.04
 	_env.fog_light_color = teinte.lightened(0.1)
 	_env.fog_density = biome["brouillard"] * 0.45
-	_env.volumetric_fog_density = biome["brouillard"]
+	# Vu d'en haut, un brouillard éclairé par la lune blanchit toute l'image : il est léger, et ce
+	# sont surtout les lampes et les lueurs des Arrivants qui s'y dessinent.
+	_env.volumetric_fog_density = biome["brouillard"] * 0.4
+	_env.volumetric_fog_ambient_inject = 0.0
+	_env.volumetric_fog_gi_inject = 0.0
+	_env.volumetric_fog_sky_affect = 0.0
 	_env.volumetric_fog_albedo = Color(biome["lumiere"]).lightened(0.3)
 	_env.adjustment_enabled = true
 	_env.adjustment_contrast = 1.06
@@ -212,6 +217,7 @@ func _creer_ambiance() -> void:
 	_soleil.light_color = Color(biome["lumiere"]) if nuit or biome["nom"] == "Désert" else Color(1.0, 0.95, 0.88)
 	_soleil.light_energy = float(biome["nuit_cle"]) if nuit else float(biome.get("jour_cle", 1.5))
 	_energie_soleil = _soleil.light_energy
+	_soleil.light_volumetric_fog_energy = 0.05
 	# La lune passe derrière la scène et détache les silhouettes ; le jour, ombres longues.
 	_soleil.rotation_degrees = Vector3(-40, 152, 0) if nuit else (Vector3(-26, 52, 0) if biome["nom"] == "Désert" else Vector3(-48, 34, 0))
 	_soleil.light_angular_distance = 0.6
