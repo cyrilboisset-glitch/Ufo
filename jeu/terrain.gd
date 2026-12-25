@@ -50,7 +50,10 @@ func matiere(z: int) -> ShaderMaterial:
 	m.set_shader_parameter("cote", C)
 	m.set_shader_parameter("dehors", int(biome.get("dehors", biome["sol"])))
 	m.set_shader_parameter("urbain", {"ville": 1, "industriel": 2}.get(nom, 0))
-	m.set_shader_parameter("humide", 1.0 if String(biome["meteo"]) == "pluie" else 0.0)
+	var pluie := String(biome["meteo"]) == "pluie"
+	# En ville, l'averse vient de finir : la chaussée luit sous les enseignes.
+	m.set_shader_parameter("humide", 1.0 if pluie else (0.7 if nom == "ville" else 0.0))
+	m.set_shader_parameter("gouttes", 1.0 if pluie else 0.0)
 	m.set_shader_parameter("enneige", 1.0 if nom == "village" else 0.0)
 	m.set_shader_parameter("echelles", PackedFloat32Array(Matieres.ECHELLES))
 	return m
@@ -96,6 +99,11 @@ func _marque(p: Vector3i) -> int:
 	var est: int = portee.call(Vector3i(1, 0, 0))
 	var nord: int = portee.call(Vector3i(0, -1, 0))
 	var sud: int = portee.call(Vector3i(0, 1, 0))
+	# Passage piéton tous les vingt mètres environ, à égale distance des bouts de rue.
+	if ouest + est >= 8 and nord + sud <= 7 and p.x % 14 in [6, 7] and mini(ouest, est) >= 2:
+		return 3
+	if nord + sud >= 8 and ouest + est <= 7 and p.y % 14 in [6, 7] and mini(nord, sud) >= 2:
+		return 4
 	if ouest + est >= 8 and nord == sud and nord in [1, 2, 3]:
 		return 1
 	if nord + sud >= 8 and ouest == est and ouest in [1, 2, 3]:

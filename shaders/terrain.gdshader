@@ -12,6 +12,7 @@ uniform float cote = 1.5;
 uniform int dehors = 1;
 uniform int urbain = 0; // 1 : trottoirs et chaussées ; 2 : dalles de béton
 uniform float humide : hint_range(0.0, 1.0) = 0.0;
+uniform float gouttes : hint_range(0.0, 1.0) = 0.0; // pluie en cours : ronds dans les flaques
 uniform float enneige : hint_range(0.0, 1.0) = 0.0;
 uniform float echelles[11];
 
@@ -200,24 +201,51 @@ void fragment() {
 		ivec2 c = ivec2(floor(p + 0.5));
 		int marque = c.x < 0 || c.y < 0 || c.x >= int(dims.x) || c.y >= int(dims.y) ? 0
 				: int(texelFetch(carte, c, 0).g * 255.0 + 0.5);
-		if (marque > 0) {
+		// Rustines de bitume, plus lisses et plus sombres.
+		vec2 carre = floor(pos.xz / 3.7 + 0.3);
+		float sort = fract(sin(dot(carre, vec2(41.3, 289.1))) * 43758.5);
+		if (sort < 0.30) {
+			vec2 r = abs(fract(pos.xz / 3.7 + 0.3) - vec2(0.5, 0.42 + sort)) - vec2(0.10 + sort * 0.7, 0.30 - sort * 0.4);
+			float bordr = max(r.x, r.y) * 3.7 + (b.r - 0.5) * 0.06;
+			float dans = 1.0 - smoothstep(0.0, 0.03, bordr);
+			couleur *= mix(1.0, 0.70 + 0.2 * b.g, dans);
+			couleur *= 1.0 - 0.55 * (1.0 - smoothstep(0.02, 0.05, abs(bordr)));
+			rugosite *= mix(1.0, 0.86, dans);
+		}
+		if (marque > 2) {
+			// Passage piéton : bandes épaisses, écaillées par les pneus.
+			vec2 l = marque == 3 ? vec2(pos.x, pos.z) : vec2(pos.z, pos.x);
+			float bande = 1.0 - smoothstep(0.24, 0.26, abs(fract(l.y / 0.98) - 0.5) * 0.98);
+			bande *= 0.35 + 0.65 * smoothstep(0.32, 0.56, texture(bruit, pos.xz * 0.45).r + 0.1);
+			couleur = mix(couleur, vec3(0.66, 0.65, 0.61), bande * 0.85);
+			rugosite = mix(rugosite, 0.6, bande * 0.5);
+		} else if (marque > 0) {
 			vec2 l = marque == 1 ? vec2(pos.x, (fract(p.y + 0.5) - 0.5) * cote) : vec2(pos.z, (fract(p.x + 0.5) - 0.5) * cote);
 			float trait = (1.0 - smoothstep(0.055, 0.07, abs(l.y))) * step(fract(l.x / 3.4), 0.5);
 			trait *= smoothstep(0.30, 0.52, texture(bruit, pos.xz * 0.6).r + 0.12);
 			couleur = mix(couleur, vec3(0.62, 0.61, 0.56), trait * 0.8);
 		}
 	}
+	if (urbain > 0 && (principal == 4 || principal == 9)) {
+		// Fissures : lignes de niveau d'un bruit large, brisées par un bruit fin.
+		vec2 q = pos.xz * 0.11 + (texture(bruit, pos.xz * 0.5).rg - 0.5) * 0.09;
+		float veine = abs(texture(bruit, q + 0.21).r - 0.5);
+		float net = fwidth(veine);
+		float fissure = (1.0 - smoothstep(0.004, 0.009 + net, veine)) * smoothstep(0.45, 0.62, b.g);
+		couleur *= 1.0 - 0.6 * fissure;
+	}
 	float metallique = orm.b;
 	float flaque = 0.0;
-	if (humide > 0.0 && !dur(principal) && principal != 2) {
+	if (humide > 0.0 && principal != 5 && principal != 6 && principal != 2 && (gouttes > 0.0 || principal == 4 || principal == 9)) {
 		float creux = texture(bruit, pos.xz * 0.047 + 0.37).r;
-		flaque = smoothstep(0.56, 0.62, creux) * (principal == 1 ? 0.6 : 1.0);
+		float seuil = 0.56 + (1.0 - humide) * 0.10;
+		flaque = smoothstep(seuil, seuil + 0.05, creux) * (principal == 1 ? 0.6 : 1.0);
 		couleur *= mix(1.0, 0.68, humide);
 		rugosite = mix(rugosite, rugosite * (principal == 1 ? 0.8 : principal == 10 ? 1.0 : 0.5), humide);
 		couleur *= mix(1.0, 0.45, flaque);
 		rugosite = mix(rugosite, 0.17, flaque);
 		normale = mix(normale, vec3(0.5, 0.5, 1.0), flaque);
-		if (flaque > 0.05) {
+		if (flaque > 0.05 && gouttes > 0.0) {
 			normale.xy += ondes(pos.xz, TIME) * 0.12 * flaque;
 		}
 	}

@@ -80,7 +80,7 @@ func _derouler() -> void:
 		vue.synchroniser()
 		vue._brume.visible = false
 		for id: int in vue._persos:
-			vue._persos[id].visible = true
+			vue._persos[id].visible = combat.unite(id)["camp"] != 2 # les civils ouvriraient tous les toits
 	if _args.has("effets"):
 		print("scène prête à ", Time.get_ticks_msec() / 1000, " s")
 		_retirer(vue)

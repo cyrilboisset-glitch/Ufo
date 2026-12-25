@@ -10,6 +10,7 @@ const Carte := preload("res://regles/carte.gd")
 const Donnees := preload("res://regles/donnees.gd")
 const Personnage := preload("res://jeu/personnage.gd")
 const Effets := preload("res://jeu/effets.gd")
+const Toits := preload("res://jeu/toits.gd")
 const Options := preload("res://jeu/options.gd")
 const Terrain := preload("res://jeu/terrain.gd")
 const Aides := preload("res://jeu/aides.gd")
@@ -79,6 +80,8 @@ var _mortel := false # le tir en cours va tuer sa cible
 var _retour: Array = [] # cadrage à retrouver après un plan de cinéma
 var _restes: Array = [] # éclats qui jonchent le sol
 var _panaches := 0
+var _toits := Toits.new()
+var _guet := 0.0 # temps avant le prochain contrôle des toits
 var _allure := Engine.time_scale # vitesse normale du temps, à retrouver après un ralenti
 
 
@@ -107,6 +110,10 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 		rampe = Rect2(_centre_transport() - Vector2(3.6, 4.2), Vector2(7.2, 8.0))
 	Decors.parsemer(_etages, carte, e["biome"], _terrain, rampe)
 	Decors.horizon(self, carte, e["biome"], _terrain)
+	add_child(_toits)
+	_toits.batir(carte, e["biome"], nuit, _cases)
+	for b: Dictionary in _toits.batiments:
+		_garnir(b)
 	_creer_transport()
 	_creer_lampes()
 	for u: Dictionary in e["unites"]:
@@ -335,6 +342,10 @@ func _construire_case(p: Vector3i) -> void:
 	n.position = monde(p)
 	_etages[p.z].add_child(n)
 	_cases[k] = n
+	if carte.get("ruines", {}).has(k):
+		var b := _toits.couvert(p)
+		if not b.is_empty() and p.z == 0:
+			b["ouvert"] = true # un mur est tombé : on voit dedans
 	var rng := RandomNumberGenerator.new()
 	rng.seed = k * 2654435761 + 7
 	Decors.case(n, carte, p, combat.e["biome"], nuit, rng)
@@ -588,8 +599,65 @@ func maj_visibilite() -> void:
 	for k in _vu.size():
 		if _vu[k]:
 			_explore[k] = 1
+	for b: Dictionary in _toits.batiments:
+		if not b["ouvert"]:
+			var vues := 0
+			for q: Vector2i in b["interieur"]:
+				vues += _explore[q.x + w * q.y]
+			if vues >= b["interieur"].size() * Toits.PART_EXPLOREE:
+				b["ouvert"] = true
+	_peindre_brume()
+
+
+## Écrit le brouillard de guerre. Un bâtiment fermé s'éclaire comme ce qui l'entoure.
+func _peindre_brume() -> void:
+	var carte: Dictionary = combat.e["carte"]
+	var w: int = carte["w"]
+	var h: int = carte["h"]
+	for k in _vu.size():
 		_brume_image.set_pixel(k % w, k / w, Color(0.0 if _vu[k] else (0.5 if _explore[k] else 1.0), 0, 0))
+	for b: Dictionary in _toits.batiments:
+		if not b["ferme"]:
+			continue
+		var clair := 1.0
+		for x in range(b["mini"].x - 1, b["maxi"].x + 2):
+			for y in range(b["mini"].y - 1, b["maxi"].y + 2):
+				if x >= 0 and y >= 0 and x < w and y < h and not b["interieur"].has(Vector2i(x, y)):
+					clair = minf(clair, 0.0 if _vu[x + w * y] else (0.5 if _explore[x + w * y] else 1.0))
+		for q: Vector2i in b["cases"]:
+			for z in carte["n"]:
+				_brume_image.set_pixel(q.x, q.y + h * z, Color(clair, 0, 0))
 	_brume_texture.update(_brume_image)
+
+
+## Intérieur d'un bâtiment fermé : inutile de dessiner les meubles ; le feu, lui, gagne le toit.
+func _garnir(b: Dictionary) -> void:
+	for k: int in b["objets"]:
+		if _cases.has(k):
+			_cases[k].visible = not b["ferme"]
+	for q: Vector2i in b["interieur"]:
+		var k: int = q.x + combat.e["carte"]["w"] * q.y
+		for dico: Dictionary in [_feux, _fumees]:
+			if dico.has(k):
+				dico[k].position.y = b["y"] + 0.3 if b["ferme"] else 0.0
+
+
+## Écarte les toits qui cachent quelqu'un, le curseur ou le centre de la vue.
+func _surveiller_toits(delta: float) -> void:
+	_guet -= delta
+	if _guet > 0.0 or _toits.batiments.is_empty():
+		return
+	_guet = 0.08
+	var points: Array = [cible_camera + Vector3(0, 0.6, 0)]
+	if _survol != HORS:
+		points.append(monde(_survol) + Vector3(0, 0.3, 0))
+	for id: int in _persos:
+		if _persos[id].visible:
+			points.append(_persos[id].position + Vector3(0, 0.9, 0))
+	if _toits.suivre(camera.position, points, niveau, 0.08):
+		for b: Dictionary in _toits.batiments:
+			_garnir(b)
+		_peindre_brume()
 
 
 func case_visible(p: Vector3i) -> bool:
@@ -705,6 +773,8 @@ func _maj_feux() -> void:
 				for v in 5:
 					vacille.tween_property(l, "light_energy", _hasard.randf_range(1.0, 2.0), _hasard.randf_range(0.06, 0.16))
 			existants[k] = n
+	for b: Dictionary in _toits.batiments:
+		_garnir(b)
 	# Fusées éclairantes.
 	var fusees := {}
 	for l: Dictionary in combat.e["lumieres"]:
@@ -1447,6 +1517,7 @@ func _process(delta: float) -> void:
 		angle -= delta * 1.8
 	if Input.is_physical_key_pressed(touches.get("tourner_d", 0)):
 		angle += delta * 1.8
+	_surveiller_toits(delta)
 	_meteo.position = cible_camera + Vector3(0, 12 if biome.get("meteo", "") != "sable" else 4, 0)
 	_placer_camera()
 
