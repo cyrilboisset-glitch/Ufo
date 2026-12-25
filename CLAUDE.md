@@ -16,6 +16,9 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Le 2026-12-25, version 0.5 (« Améliore les visages et les cheveux des soldats ainsi que tous les
   graphismes. Pousse au maximum de ce que tu peux faire. ») : seize têtes, cheveux et barbes en
   mèches, tenues et Arrivants cuits en 2048, armes refaites, fiche et encyclopédie en 3D.
+  Mesuré sur la même scène de ville, 0.4 puis 0.5 : Moyen 5,8 → 6,3 M de triangles, mémoire graphique
+  438 → 396 Mo avec compression (790 sans) ; mobile 0,91 → 1,07 M et 143 → 188 Mo. La compression n'a
+  tourné qu'en rendu logiciel : son gain sur une vraie carte graphique reste à constater.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -65,6 +68,11 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - `jeu/compression.gd` compresse les textures au chargement avec la carte graphique (BC7 et BC5),
   car un jeu exporté ne peut pas utiliser le compresseur de l'éditeur. Sans effet en rendu
   logiciel, sauf `Compression.forcer`.
+- Tenues (`outils/modeles/soldats.py`) : `A.sangle` pose une bretelle sur le corps lissé ; toute bande
+  fine passe par `bande=True`, sinon l'usure des bords la blanchit. `_faces_cachees` retire ce qui ne se
+  voit pas : 240 rayons, car 40 laissaient des trous sous les bretelles.
+- Fabrication en parallèle : deux ou trois cuissons à la fois au plus avec 15 Go de mémoire.
+- Mobile : la couleur des visages reste en 1024, les autres textures de personnages en 512.
 - `jeu/vitrine.gd` : personnage, Arrivant ou arme en 3D dans la fiche et l'encyclopédie.
 - Étalonnage des couleurs par décor : « ombres » et « clairs » dans `data/biomes.json`.
 - Les réverbères sont sur la couche 4, que leur propre lumière ignore, sinon leur cadre la découpe.
