@@ -5,6 +5,7 @@ uniform vec3 abri_dims = vec3(1.0, 1.0, 0.0); // largeur, hauteur, étages (0 : 
 uniform vec3 depot : source_color = vec3(0.80, 0.85, 0.92);
 uniform float depot_force = 0.0;
 uniform float depot_mat = 0.85;
+uniform vec4 propre = vec4(0.0); // le transport vient de se poser : rien dessus (x0, z0, x1, z1)
 uniform float pluie = 0.0;
 uniform float usure = 1.0;
 
@@ -47,6 +48,9 @@ void vivre(vec3 p, vec3 n, float temps, inout vec3 c, inout float r, inout float
 	if (depot_force > 0.0) {
 		float grain = texture(bruit, p.xz * 0.9 + p.y * 0.4).r * 0.55 + texture(bruit, p.xz * 4.3).g * 0.45;
 		float f = smoothstep(0.62, 0.86, n.y + (grain - 0.46) * 1.1) * depot_force * d;
+		if (all(greaterThan(p.xz, propre.xy)) && all(lessThan(p.xz, propre.zw))) {
+			f *= 0.12;
+		}
 		c = mix(c, depot * (0.90 + 0.20 * g.g), f);
 		r = mix(r, depot_mat, f);
 		m *= 1.0 - f;

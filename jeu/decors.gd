@@ -201,7 +201,8 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 		Carte.Obj.CUVE:
 			poser(n, "cuve", Vector3.ZERO, quart)
 		Carte.Obj.LAMPE:
-			poser(n, "reverbere" if biome in ["village", "foret", "ville"] else "lampadaire", Vector3.ZERO, quart)
+			# Le mât n'arrête pas sa propre lumière (voir « _creer_lampes »).
+			poser(n, "reverbere" if biome in ["village", "foret", "ville"] else "lampadaire", Vector3.ZERO, quart).layers = 4
 		Carte.Obj.ESCALIER:
 			poser(n, "escalier_bois" if bois else "escalier_metal")
 		Carte.Obj.NOYAU:

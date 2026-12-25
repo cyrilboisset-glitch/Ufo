@@ -52,4 +52,6 @@ static func appliquer(niveau: Dictionary, env: Environment, soleil: DirectionalL
 		lampe.shadow_enabled = niveau["ombres"] and niveau["rendu"] == "forward_plus"
 	RenderingServer.directional_shadow_atlas_set_size(int(niveau["taille_ombres"]), true)
 	vue.msaa_3d = int(niveau["msaa"]) as Viewport.MSAA
+	# Contours lissés après coup : efface l'escalier des feuillages et des reflets.
+	vue.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if niveau.get("lissage", false) else Viewport.SCREEN_SPACE_AA_DISABLED
 	pluie.amount = int(niveau["gouttes"])

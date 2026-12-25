@@ -12,6 +12,7 @@ const Globe := preload("res://jeu/globe.gd")
 const BaseVue := preload("res://jeu/base_vue.gd")
 const UI := preload("res://jeu/ui.gd")
 const Options := preload("res://jeu/options.gd")
+const Vitrine := preload("res://jeu/vitrine.gd")
 const Portrait := preload("res://jeu/portrait.gd")
 
 ## Minutes de jeu par seconde.
@@ -306,10 +307,10 @@ func _sur_case_base(c: Vector2i) -> void:
 
 # --- Fenêtres -----------------------------------------------------------------
 
-func _ouvrir(titre: String, largeur: float = 640, hauteur: float = 520) -> VBoxContainer:
+func _ouvrir(titre: String, largeur: float = 640, hauteur: float = 520, cote: Control = null) -> VBoxContainer:
 	_fermer()
 	_regler_vitesse(0)
-	var f := UI.fenetre(titre, _fermer, largeur, hauteur)
+	var f := UI.fenetre(titre, _fermer, largeur, hauteur, cote)
 	_fenetre = f[0]
 	_interface.add_child(_fenetre)
 	return f[1]
@@ -329,8 +330,9 @@ func _fermer() -> void:
 
 
 ## Fenêtre qui se reconstruit après chaque action.
-func _fenetre_vivante(titre: String, remplir: Callable, largeur: float = 640, hauteur: float = 520) -> void:
-	var contenu := _ouvrir(titre, largeur, hauteur)
+func _fenetre_vivante(titre: String, remplir: Callable, largeur: float = 640, hauteur: float = 520,
+		cote: Control = null) -> void:
+	var contenu := _ouvrir(titre, largeur, hauteur, cote)
 	_rafraichir = func() -> void:
 		UI.vider(contenu)
 		remplir.call(contenu)
@@ -490,24 +492,22 @@ func _fenetre_soldats() -> void:
 func _fenetre_soldat(id: int, retour_mission: int) -> void:
 	if campagne.soldat(id).is_empty():
 		return
+	var vitrine := Vitrine.new()
 	_fenetre_vivante("Fiche", func(c: VBoxContainer) -> void:
 		var f: Dictionary = campagne.soldat(id)
+		vitrine.montrer_soldat(f["visage"], f["armure"], f["arme"])
 		if retour_mission >= 0:
 			UI.bouton("Retour à la préparation", _fenetre_preparation.bind(retour_mission), c, "", "retour")
 		else:
 			UI.bouton("Retour à la liste", _fenetre_soldats, c, "", "retour")
-		var haut := UI.ligne(c)
-		haut.add_child(Portrait.new(f["visage"], 84))
-		var droite := UI.colonne(haut)
-		droite.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var nom := LineEdit.new()
 		nom.text = f["nom"]
 		nom.max_length = 28
 		nom.text_changed.connect(func(t: String) -> void:
 			if t.strip_edges() != "":
 				f["nom"] = t.strip_edges())
-		droite.add_child(nom)
-		droite.add_child(UI.texte("%s · %d mission(s) · %d Arrivant(s) abattu(s)" % [Soldats.nom_grade(f), f["missions"], f["tues"]], UI.DOUX, 0.9, true))
+		c.add_child(nom)
+		c.add_child(UI.texte("%s · %d mission(s) · %d Arrivant(s) abattu(s)" % [Soldats.nom_grade(f), f["missions"], f["tues"]], UI.DOUX, 0.9, true))
 		var carac: Dictionary = Donnees.lire("soldats")["caracteristiques"]
 		var grille := GridContainer.new()
 		grille.columns = 3
@@ -566,7 +566,7 @@ func _fenetre_soldat(id: int, retour_mission: int) -> void:
 			if erreur == "":
 				_fenetre_soldats()
 			else:
-				_essayer(erreur), c))
+				_essayer(erreur), c), 980, 600, vitrine)
 
 
 func _fenetre_personnel() -> void:
@@ -678,6 +678,15 @@ func _fenetre_regions() -> void:
 
 
 func _fenetre_encyclopedie() -> void:
+	var vitrine := Vitrine.new()
+	var choix := {"vu": false} # la première fiche connue s'affiche d'elle-même
+	var voir := func(c: Node, texte: String, montrer: Callable) -> void:
+		var ligne := UI.ligne(c)
+		ligne.add_child(UI.texte(texte, UI.TEXTE, 0.9, true))
+		UI.bouton("Voir", montrer, ligne)
+		if not choix["vu"]:
+			choix["vu"] = true
+			montrer.call()
 	_fenetre_vivante("Encyclopédie", func(c: VBoxContainer) -> void:
 		c.add_child(UI.titre("Arrivants"))
 		var connus := 0
@@ -685,8 +694,8 @@ func _fenetre_encyclopedie() -> void:
 		for espece: String in aliens:
 			var d: Dictionary = aliens[espece]
 			if campagne.faite("autopsie_" + espece):
-				c.add_child(UI.texte("▲ %s — %d PV, armure avant %d, dos %d\n%s Parade : %s" % [d["nom"], int(d["pv"]),
-					int(d["avant"]), int(d["arriere"]), d["description"], d["parade"]], UI.TEXTE, 0.9, true))
+				voir.call(c, "▲ %s — %d PV, armure avant %d, dos %d\n%s Parade : %s" % [d["nom"], int(d["pv"]),
+					int(d["avant"]), int(d["arriere"]), d["description"], d["parade"]], vitrine.montrer_arrivant.bind(espece))
 				connus += 1
 			elif campagne.s["cadavres"].get(espece, 0) > 0:
 				c.add_child(UI.texte("▲ %s — à autopsier." % d["nom"], UI.DOUX, 0.9, true))
@@ -703,13 +712,13 @@ func _fenetre_encyclopedie() -> void:
 		for cle: String in armes:
 			var d: Dictionary = armes[cle]
 			if not d.get("fabrique", false) or campagne.faite(cle):
-				c.add_child(UI.texte("%s — %d dégâts, précision ×%.2f, portée %d cases, %d coups, poids %d" % [
-					d["nom"], int(d["degats"]), d["coef"], int(d["portee"]), int(d["chargeur"]), int(d["poids"])], UI.TEXTE, 0.85, true))
+				voir.call(c, "%s — %d dégâts, précision ×%.2f, portée %d cases, %d coups, poids %d" % [
+					d["nom"], int(d["degats"]), d["coef"], int(d["portee"]), int(d["chargeur"]), int(d["poids"])], vitrine.montrer_arme.bind(cle))
 		var equipement: Dictionary = Donnees.lire("equipement")
 		for cle: String in equipement:
 			c.add_child(UI.texte("%s — %s" % [equipement[cle]["nom"], equipement[cle]["description"]], UI.TEXTE, 0.85, true))
 		c.add_child(UI.titre("Règles de combat"))
-		c.add_child(UI.texte("Tir : précision × arme × mode. Accroupi +10, en hauteur +10, cible à demi couverte −20, très couverte −40, nuit sans lumière −15, tireur blessé −10, au-delà de la portée −3 par case. Un tir de flanc annule le couvert. Des PA gardés permettent de tirer pendant le tour adverse.", UI.DOUX, 0.85, true)))
+		c.add_child(UI.texte("Tir : précision × arme × mode. Accroupi +10, en hauteur +10, cible à demi couverte −20, très couverte −40, nuit sans lumière −15, tireur blessé −10, au-delà de la portée −3 par case. Un tir de flanc annule le couvert. Des PA gardés permettent de tirer pendant le tour adverse.", UI.DOUX, 0.85, true)), 980, 600, vitrine)
 
 
 # --- Événements ----------------------------------------------------------------

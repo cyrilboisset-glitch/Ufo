@@ -275,7 +275,9 @@ static func vider(noeud: Node) -> void:
 
 
 ## Fenêtre centrale défilante. Renvoie [calque_complet, contenu].
-static func fenetre(titre_: String, fermer: Callable, largeur: float = 640.0, hauteur: float = 520.0) -> Array:
+## `cote` : panneau posé à gauche du contenu, qui ne défile pas.
+static func fenetre(titre_: String, fermer: Callable, largeur: float = 640.0, hauteur: float = 520.0,
+		cote: Control = null) -> Array:
 	var fond := ColorRect.new()
 	fond.color = Color(0.0, 0.01, 0.02, 0.55)
 	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -299,7 +301,12 @@ static func fenetre(titre_: String, fermer: Callable, largeur: float = 640.0, ha
 	var defilement := ScrollContainer.new()
 	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	defilement.scroll_deadzone = 16
-	cadre.add_child(defilement)
+	if cote:
+		var rangee := ligne(cadre)
+		rangee.add_child(cote)
+		rangee.add_child(defilement)
+	else:
+		cadre.add_child(defilement)
 	var contenu := colonne(defilement)
 	contenu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var ajuster := func() -> void:
@@ -309,7 +316,12 @@ static func fenetre(titre_: String, fermer: Callable, largeur: float = 640.0, ha
 		# Les petites fenêtres (messages) prennent juste la hauteur de leur contenu.
 		if hauteur <= 420:
 			h = minf(h, contenu.get_combined_minimum_size().y)
-		defilement.custom_minimum_size = Vector2(l - 26, h)
+		var pris := 0.0
+		if cote:
+			pris = clampf(l * 0.36, 150.0, 360.0)
+			cote.custom_minimum_size = Vector2(pris, h)
+			pris += 10.0
+		defilement.custom_minimum_size = Vector2(l - 26 - pris, h)
 	contenu.minimum_size_changed.connect(func() -> void:
 		if hauteur <= 420 and fond.is_inside_tree():
 			ajuster.call_deferred())

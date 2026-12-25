@@ -55,7 +55,9 @@ func _derouler() -> void:
 		"recherche": func() -> void: e._fenetre_recherche(),
 		"fabrication": func() -> void: e._fenetre_fabrication(),
 		"regions": func() -> void: e._fenetre_regions(),
-		"encyclopedie": func() -> void: e._fenetre_encyclopedie(),
+		"encyclopedie": func() -> void:
+			_campagne.s["recherche"]["faites"].append_array(["autopsie_arpenteur", "autopsie_ravisseur"])
+			e._fenetre_encyclopedie(),
 		"base": func() -> void:
 			e._fermer()
 			e._montrer_base(),

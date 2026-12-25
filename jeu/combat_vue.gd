@@ -152,7 +152,11 @@ func _regler_climat(carte: Dictionary) -> void:
 				for dessus in range(z + 1, carte["n"]):
 					couvert = couvert or Carte.sol(carte, Vector3i(x, y, dessus)) != 0
 				abris.set_pixel(x, y + z * carte["h"], Color(1.0 if couvert else 0.0, 0, 0))
-	Matieres.climat(combat.e["biome"], biome["meteo"], abris, Vector3(carte["w"], carte["h"], carte["n"]))
+	var propre := Vector4()
+	if not combat.e["transport"].is_empty() and combat.e["type"] != "defense":
+		var c := _centre_transport() # la coque déborde de la soute, surtout vers l'arrière
+		propre = Vector4(c.x - 7.8, c.y - 3.8, c.x + 7.8, c.y + 9.3)
+	Matieres.climat(combat.e["biome"], biome["meteo"], abris, Vector3(carte["w"], carte["h"], carte["n"]), propre)
 
 
 func appliquer_qualite(niveau_q: Dictionary) -> void:
@@ -226,6 +230,7 @@ func _creer_ambiance() -> void:
 	_env.adjustment_enabled = true
 	_env.adjustment_contrast = 1.06
 	_env.adjustment_saturation = biome.get("saturation", 1.0)
+	_env.adjustment_color_correction = _etalonner(Color(biome.get("ombres", "#0a0d12")), Color(biome.get("clairs", "#fff6ea")))
 	var we := WorldEnvironment.new()
 	we.environment = _env
 	add_child(we)
@@ -248,6 +253,26 @@ func _creer_ambiance() -> void:
 	appoint.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	appoint.rotation_degrees = Vector3(-50, 10, 0) if nuit else Vector3(-35, -140, 0)
 	add_child(appoint)
+
+
+## Étalonnage de cinéma : les ombres prennent une teinte, les clairs une autre, les gris restent en place.
+static func _etalonner(ombres: Color, clairs: Color) -> GradientTexture1D:
+	var g := Gradient.new()
+	var lieux := PackedFloat32Array()
+	var teintes := PackedColorArray()
+	for i in 17:
+		var t := i / 16.0
+		var o := pow(1.0 - t, 3.0)
+		var c := smoothstep(0.45, 1.0, t)
+		lieux.append(t)
+		teintes.append(Color(t * lerpf(1.0, clairs.r, c) + ombres.r * o, t * lerpf(1.0, clairs.g, c) + ombres.g * o,
+			t * lerpf(1.0, clairs.b, c) + ombres.b * o))
+	g.offsets = lieux
+	g.colors = teintes
+	var image := GradientTexture1D.new()
+	image.gradient = g
+	image.width = 256
+	return image
 
 
 func _mat(nom: String) -> Material:
@@ -314,18 +339,22 @@ func _construire_case(p: Vector3i) -> void:
 
 
 ## Le transport posé derrière sa zone, hors de la carte quand elle touche un bord.
-func _creer_transport() -> void:
+func _centre_transport() -> Vector2:
 	var cases: Array = combat.e["transport"]
-	if cases.is_empty() or combat.e["type"] == "defense":
-		return
-	var carte: Dictionary = combat.e["carte"]
-	# La soute est toujours au sud de la carte, ouverte vers le nord.
 	var bas := Vector2(cases[0].x, cases[0].y)
 	var haut := bas
 	for p: Vector3i in cases:
 		bas = bas.min(Vector2(p.x, p.y))
 		haut = haut.max(Vector2(p.x, p.y))
-	var centre := (bas + haut) / 2.0 * C
+	return (bas + haut) / 2.0 * C
+
+
+func _creer_transport() -> void:
+	var cases: Array = combat.e["transport"]
+	if cases.is_empty() or combat.e["type"] == "defense":
+		return
+	# La soute est toujours au sud de la carte, ouverte vers le nord.
+	var centre := _centre_transport()
 	Decors.poser(self, "navette", Vector3(centre.x, 0, centre.y), PI)
 	for z: float in [-1.2, 1.2]:
 		var lampe := OmniLight3D.new()
@@ -359,7 +388,9 @@ func _creer_lampes() -> void:
 	for l: Dictionary in combat.e["lampes"]:
 		var lumiere := OmniLight3D.new()
 		lumiere.light_color = couleur
-		lumiere.light_energy = 4.2
+		lumiere.light_energy = 5.5 if combat.e["biome"] in ["ville", "industriel"] else 4.2
+		lumiere.light_size = 0.12
+		lumiere.shadow_caster_mask = 0xFFFFF & ~4
 		lumiere.light_volumetric_fog_energy = 1.6
 		lumiere.omni_range = l["r"] * C * 1.5
 		lumiere.omni_attenuation = 1.2

@@ -123,7 +123,7 @@ func creer_humain(haut: Color, bas: Color, _visiere: Color, civil: bool, armure:
 								teinte = bas.lightened(0.1)
 						matiere = Matieres.atlas(nom, teinte, LISERE)
 			m.set_surface_override_material(s, matiere)
-	_coiffer(civil)
+	coiffer(civil)
 	if not civil:
 		equiper("fusil")
 	_initialiser()
@@ -159,7 +159,7 @@ func _poser_tete(visage: Dictionary) -> void:
 
 
 ## Casque ou chevelure. Sous un casque fermé, la tête n'est pas dessinée.
-func _coiffer(nue: bool) -> void:
+func coiffer(nue: bool) -> void:
 	var ferme := not nue and _armure != "treillis"
 	_montrer("casque", not nue)
 	_montrer("lueur_casque", not nue)
@@ -170,7 +170,7 @@ func _coiffer(nue: bool) -> void:
 
 ## Tête nue : pour le personnel de la base et les portraits.
 func retirer_casque() -> void:
-	_coiffer(true)
+	coiffer(true)
 
 
 ## Soldat hors service : sans arme ni casque, les bras le long du corps.
@@ -391,6 +391,7 @@ func _chair(nom: String, lueur: Color, eclat: float) -> ShaderMaterial:
 	m.set_shader_parameter("lueur", lueur)
 	m.set_shader_parameter("eclat", eclat)
 	m.set_shader_parameter("bruit", Matieres.texture("bruit"))
+	m.set_shader_parameter("pores", Matieres.texture("grain_peau"))
 	_peaux.append(m)
 	return m
 

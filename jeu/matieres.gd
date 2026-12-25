@@ -16,7 +16,7 @@ const FEUILLAGE := preload("res://jeu/feuillage.gdshader")
 const DEPOTS := {
 	"village": [Color(0.80, 0.85, 0.92), 1.0, 0.85],
 	"fosse": [Color(0.70, 0.80, 0.90), 0.55, 0.7],
-	"desert": [Color(0.74, 0.54, 0.38), 0.6, 0.95],
+	"desert": [Color(0.66, 0.53, 0.40), 0.42, 0.95],
 	"ville": [Color(0.40, 0.38, 0.36), 0.35, 0.95],
 }
 ## Matières vivantes ou gelées : ni coulures, ni boue.
@@ -27,7 +27,7 @@ const PROPRES: Array[String] = ["neige", "glace", "organique", "chair_sombre", "
 const SOLS: Array[String] = ["herbe", "neige", "sable", "asphalte", "plancher", "tole",
 	"organique", "glace", "beton", "terre", "roche"]
 ## Mètres couverts par une répétition de texture, par couche.
-const ECHELLES: Array[float] = [3.2, 4.0, 4.5, 3.6, 3.0, 3.0, 4.0, 5.0, 3.0, 3.0, 4.0]
+const ECHELLES: Array[float] = [3.2, 4.0, 4.5, 3.6, 3.0, 3.0, 4.0, 5.0, 2.3, 3.0, 4.0]
 
 ## nom : [texture, teinte, mètres par répétition, rugosité, métal, relief]
 const DEFINITIONS := {
@@ -108,19 +108,23 @@ static var petit := false # mobile et web : textures réduites
 static var _depot: Array = []
 static var _abri: ImageTexture
 static var _abri_dims := Vector3(1, 1, 0)
+static var _propre := Vector4()
 static var _vernis: Shader
 static var _textures := {}
 static var _materiaux := {}
 static var _sols: Array = []
 
 
-## Règle le temps qu'il fait pour les matières créées ensuite. `abris` : cases couvertes, étage par étage.
-static func climat(biome: String, meteo_: String, abris: Image = null, dims := Vector3(1, 1, 0)) -> void:
+## Règle le temps qu'il fait pour les matières créées ensuite. `abris` : cases couvertes, étage par
+## étage. `propre` : rectangle au sol sans neige ni sable (le transport).
+static func climat(biome: String, meteo_: String, abris: Image = null, dims := Vector3(1, 1, 0),
+		propre := Vector4()) -> void:
 	_materiaux.clear()
 	meteo = meteo_
 	_depot = DEPOTS.get(biome, [])
 	_abri = ImageTexture.create_from_image(abris) if abris else null
 	_abri_dims = dims
+	_propre = propre
 
 
 static func image(nom: String) -> Image:
@@ -191,6 +195,7 @@ static func _decor(m: ShaderMaterial, usure: float, depose := true) -> void:
 		m.set_shader_parameter("depot", _depot[0])
 		m.set_shader_parameter("depot_force", _depot[1])
 		m.set_shader_parameter("depot_mat", _depot[2])
+		m.set_shader_parameter("propre", _propre)
 	if _abri:
 		m.set_shader_parameter("abri", _abri)
 		m.set_shader_parameter("abri_dims", _abri_dims)

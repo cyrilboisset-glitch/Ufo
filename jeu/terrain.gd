@@ -33,9 +33,10 @@ func _init(carte_: Dictionary, biome_: Dictionary, nom_: String) -> void:
 
 func matiere(z: int) -> ShaderMaterial:
 	var image := Image.create(carte["w"], carte["h"], false, Image.FORMAT_RG8)
-	for y in carte["h"]:
-		for x in carte["w"]:
-			image.set_pixel(x, y, Color(Carte.sol(carte, Vector3i(x, y, z)) / 255.0,
+	var vus := _sols_vus(z)
+	for y: int in carte["h"]:
+		for x: int in carte["w"]:
+			image.set_pixel(x, y, Color(vus[x + y * carte["w"]] / 255.0,
 				(_marque(Vector3i(x, y, z)) if nom == "ville" else 0) / 255.0, 0))
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
@@ -53,6 +54,33 @@ func matiere(z: int) -> ShaderMaterial:
 	m.set_shader_parameter("enneige", 1.0 if nom == "village" else 0.0)
 	m.set_shader_parameter("echelles", PackedFloat32Array(Matieres.ECHELLES))
 	return m
+
+
+## Sols affichés : une voiture garée, ou une case isolée, prend le sol qui l'entoure.
+func _sols_vus(z: int) -> PackedByteArray:
+	var w: int = carte["w"]
+	var h: int = carte["h"]
+	var vus := PackedByteArray()
+	for y in h:
+		for x in w:
+			vus.append(Carte.sol(carte, Vector3i(x, y, z)))
+	if nom != "ville" and nom != "industriel":
+		return vus
+	for tour in 3:
+		var avant := vus.duplicate()
+		for y in h:
+			for x in w:
+				if avant[x + y * w] != 9:
+					continue
+				var routes := 0
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var q := Vector2i(x, y) + d
+					if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and avant[q.x + q.y * w] == 4:
+						routes += 1
+				var gros := Carte.objet(carte, Vector3i(x, y, z)) == Carte.Obj.GROS
+				if routes >= (2 if gros else 3) or (gros and routes == 1 and tour > 0):
+					vus[x + y * w] = 4
+	return vus
 
 
 ## Marquage de la chaussée au milieu d'une rue : 1 le long de x, 2 le long de z, 0 rien.

@@ -69,6 +69,7 @@ class Etre:
         self.o.poids_en = self.poids_en
         self.formes = []
         self.mat = {}
+        self.ecailles = 62.0
 
     def poids_en(self, p):
         p = V(p)
@@ -135,7 +136,11 @@ class Etre:
             g = 1.0 - abs(noise.noise(q)) * 2.2
             pli = noise.noise((p - u * le) * 9 + u * le * 60)
             fin = noise.noise(p * 95)
-            return p + n * (relief * (g * 0.62 + pli * 0.20 + fin * 0.16) - relief * 0.3)
+            # Écailles irrégulières, plus marquées sur le dos et l'extérieur des membres.
+            d, _ = noise.voronoi(p * self.ecailles + V((fin, pli, g)) * 0.10)
+            dos = 0.35 + 0.65 * max(0.0, min(1.0, 0.5 + n.z * 0.7 + n.y * 0.25))
+            ecaille = min((d[1] - d[0]) * 2.6, 1.0) - 0.55
+            return p + n * (relief * (g * 0.58 + pli * 0.20 + fin * 0.10 + ecaille * 0.42 * dos) - relief * 0.3)
         A.deplacer(hd, anatomie)
         self.o.piece(hd, ld, self.mat[mat], "corps", couche)
         return hd
@@ -217,22 +222,56 @@ class Etre:
         A.exporter(os.path.join(sortie, self.nom + ".glb"), self, self.noms, self.parents, self.o.sorties)
 
 
-def chair(nom, sombre, claire, ventre=None, rug=0.42, tache=8.0):
-    """Peau humide : marbrures, creux sombres, arêtes claires, sans métal."""
+def motif(k, genre, pos):
+    """Dessin de la peau, de 0 à 1 : il distingue les espèces d'un coup d'œil."""
+    flou = k.bruit(5.0, 3.0, 0.6)
+    if genre == "rayures":  # bandes en travers des membres
+        y = k.n("SeparateXYZ", pos).node.outputs[2]
+        onde = k.math("SINE", k.math("ADD", k.math("MULTIPLY", y, 58.0), k.math("MULTIPLY", flou, 17.0)))
+        return k.lisse(onde, 0.10, 0.45)
+    if genre == "ocelles":  # anneaux cerclés
+        v = k.n("TexVoronoi", pos, Scale=13.0, Randomness=0.85)
+        return k.math("MULTIPLY", k.lisse(v, 0.20, 0.25), k.math("SUBTRACT", 1.0, k.lisse(v, 0.36, 0.42)))
+    if genre == "taches":
+        v = k.n("TexVoronoi", pos, Scale=21.0, Randomness=1.0, feature="SMOOTH_F1")
+        return k.math("SUBTRACT", 1.0, k.lisse(k.math("ADD", v, k.math("MULTIPLY", flou, 0.25)), 0.40, 0.47))
+    if genre == "reseau":  # mailles claires, comme une peau de girafe
+        v = k.n("TexVoronoi", k.n("VectorMath", pos, k.n("VectorMath", k.n("TexNoise", pos, Scale=9.0, sortie=1), (0.10, 0.10, 0.10), operation="MULTIPLY"), operation="ADD"),
+                Scale=11.0, feature="DISTANCE_TO_EDGE")
+        return k.math("SUBTRACT", 1.0, k.lisse(v, 0.035, 0.085))
+    return k.lisse(k.bruit(3.4, 7.0, 0.66, None, 2.4), 0.52, 0.60)  # marbrures
+
+
+def chair(nom, sombre, claire, ventre=None, rug=0.42, tache=8.0, genre="marbre", accent=None, force=0.75):
+    """Peau humide : motif de l'espèce, écailles, veines sous la peau, creux sombres."""
     k = A.Noeuds(nom)
+    pos = k.n("TexCoord", sortie=3)
     n = k.bruit(tache, 6.0, 0.62, None, 0.8)
     c = k.melange(k.lisse(n, 0.36, 0.66), sombre, claire)
-    veines = k.math("SUBTRACT", 1.0, k.lisse(k.math("ABSOLUTE", k.math("SUBTRACT", k.bruit(15.0, 4.0, 0.55, None, 1.4), 0.5)), 0.0, 0.028))
-    c = k.melange(k.math("MULTIPLY", veines, 0.45), c, A.fois(claire, 1.9))
     if ventre:
         ny = k.n("SeparateXYZ", k.n("NewGeometry", sortie=1)).node.outputs[1]
         av = k.math("MULTIPLY", ny, A.B((0, 0, -1)).y)
-        c = k.melange(k.math("MULTIPLY", k.lisse(av, 0.15, 0.95), 0.6), c, ventre)
+        c = k.melange(k.math("MULTIPLY", k.lisse(av, 0.15, 0.95), 0.55), c, ventre)
+    dessin = motif(k, genre, pos)
+    if accent:
+        c = k.melange(k.math("MULTIPLY", dessin, force), c, accent)
+    # Écailles : chaque cellule a sa nuance, les joints sont sombres.
+    cel = k.n("TexVoronoi", pos, Scale=95.0, sortie=1)
+    joint = k.n("TexVoronoi", pos, Scale=95.0, feature="DISTANCE_TO_EDGE")
+    nuance = k.n("SeparateColor", cel)
+    c = k.melange(0.55, c, k.melange(nuance, A.fois((1, 1, 1), 0.55), A.fois((1, 1, 1), 1.55)), "MULTIPLY")
+    c = k.melange(k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.lisse(joint, 0.01, 0.10)), 0.45), c, A.fois(sombre, 0.35))
+    veines = k.math("SUBTRACT", 1.0, k.lisse(k.math("ABSOLUTE", k.math("SUBTRACT", k.bruit(15.0, 4.0, 0.55, None, 1.4), 0.5)), 0.0, 0.028))
+    c = k.melange(k.math("MULTIPLY", veines, 0.40), c, A.fois(claire, 1.9))
     pointe = k.n("NewGeometry", sortie=7)
     c = k.melange(k.math("MULTIPLY", k.lisse(pointe, 0.51, 0.60), 0.45), c, A.fois(claire, 2.4))
     occ = k.n("AmbientOcclusion", Distance=0.04, samples=4, sortie=1)
     c = k.melange(k.math("MULTIPLY", k.lisse(k.math("SUBTRACT", 1.0, occ), 0.1, 0.7), 0.85), c, A.fois(sombre, 0.18))
-    r = k.n("MapRange", k.bruit(30.0, 4.0), 0.3, 0.7, rug - 0.14, rug + 0.12)
+    # Mucus par plaques : brillant par endroits, mat ailleurs.
+    humide = k.lisse(k.bruit(6.5, 5.0, 0.6, None, 1.0), 0.46, 0.60)
+    r = k.n("MapRange", k.bruit(30.0, 4.0), 0.3, 0.7, rug + 0.10, rug + 0.30)
+    r = k.math("SUBTRACT", r, k.math("MULTIPLY", humide, 0.34))
+    r = k.math("ADD", r, k.math("MULTIPLY", dessin, 0.06))
     large = k.n("AmbientOcclusion", Distance=0.25, samples=6, sortie=1)
     return finir_matiere(k, c, k.n("CombineColor", large, r, 0.0), r)
 
@@ -265,9 +304,10 @@ def finir_matiere(k, c, orm, rug, lumiere=0.0):
     return k.m
 
 
-def palette(e, peau1, peau2, chit, arete, lueur, ventre=None):
+def palette(e, peau1, peau2, chit, arete, lueur, ventre=None, genre="marbre", accent=None, force=0.75, ecailles=62.0):
     h = A.srgb
-    e.mat = {"peau": chair("peau", h(peau1), h(peau2), h(ventre) if ventre else None), "chitine": chitine("chitine", h(chit), h(arete)),
+    e.ecailles = ecailles
+    e.mat = {"peau": chair("peau", h(peau1), h(peau2), h(ventre) if ventre else None, genre=genre, accent=h(accent) if accent else None, force=force), "chitine": chitine("chitine", h(chit), h(arete)),
              "os": chitine("os", h("#8d8578"), h("#d8d0be"), 0.45), "lueur": eclat("lueur", h(lueur))}
 
 
@@ -321,7 +361,7 @@ def arpenteur():
          "sommet": (0, 2.08, -0.18), "epaule": (0.235, 1.64, -0.03), "coude": (0.33, 1.23, 0.06), "poignet": (0.33, 0.86, -0.12), "doigts": (0.33, 0.74, -0.17),
          "hanche": (0.115, 1.10, 0.03), "genou": (0.165, 0.66, -0.15), "cheville": (0.150, 0.27, 0.12), "orteil": (0.155, 0.055, -0.03)}
     e = Etre("arpenteur", bipede(b), C.PARENTS)
-    palette(e, "#18222a", "#3a525a", "#10161c", "#5f7f8c", "#35e6ff", "#56756f")
+    palette(e, "#1a2a30", "#41626a", "#10161c", "#5f7f8c", "#35e6ff", "#7f8f7c", "rayures", "#0c1418", 0.82, 58.0)
     rad = {"bassin": 0.80, "colonne": 0.72, "poitrine": 0.98, "cou": 0.85, "tete": 0.45, "bras": 0.82, "avant": 0.80, "main": 0.95, "cuisse": 0.92, "tibia": 0.72, "pied": 0.62}
     t = V(b["tete"])
     canon_a, canon_b = V(b["coude"]), V(b["poignet"])
@@ -417,7 +457,7 @@ def ravisseur():
          "sommet": (0, 1.80, -0.42), "epaule": (0.30, 1.53, -0.10), "coude": (0.47, 1.12, 0.03), "poignet": (0.44, 0.74, -0.18), "doigts": (0.43, 0.63, -0.25),
          "hanche": (0.14, 1.00, 0.06), "genou": (0.215, 0.58, -0.16), "cheville": (0.185, 0.24, 0.14), "orteil": (0.195, 0.055, -0.02)}
     e = Etre("ravisseur", bipede(b), C.PARENTS)
-    palette(e, "#22121a", "#55293a", "#140b11", "#8c5a6c", "#ff3fa8", "#7d4a50")
+    palette(e, "#2a1318", "#6a2c34", "#140b11", "#8c5a6c", "#ff3fa8", "#9a6458", "rayures", "#120709", 0.85, 50.0)
     rad = {"bassin": 0.95, "colonne": 0.95, "poitrine": 1.30, "cou": 1.35, "tete": 0.45, "bras": 1.40, "avant": 1.45, "main": 1.35, "cuisse": 1.25, "tibia": 0.95, "pied": 0.8}
     t = V(b["tete"])
     av = (V(b["sommet"]) - t).normalized()
@@ -488,7 +528,7 @@ def carapace():
          "sommet": (0, 1.72, -0.40), "epaule": (0.39, 1.48, -0.05), "coude": (0.56, 1.03, 0.02), "poignet": (0.53, 0.64, -0.14), "doigts": (0.52, 0.52, -0.18),
          "hanche": (0.19, 0.90, 0.05), "genou": (0.265, 0.50, -0.09), "cheville": (0.255, 0.11, 0.05), "orteil": (0.27, 0.035, -0.12)}
     e = Etre("carapace", bipede(b), C.PARENTS)
-    palette(e, "#1a1826", "#3c3a56", "#151320", "#7a76a0", "#7a5cff", "#4c4a60")
+    palette(e, "#1c1c26", "#45465a", "#151320", "#8a80a0", "#7a5cff", "#6a6058", "reseau", "#7c7668", 0.55, 40.0)
     rad = {"bassin": 1.55, "colonne": 1.55, "poitrine": 1.85, "cou": 1.8, "tete": 0.5, "bras": 1.95, "avant": 2.10, "main": 2.0, "cuisse": 1.75, "tibia": 1.75, "pied": 1.55}
     t = V(b["tete"])
     f = [e.humain(rad, 1.0, 0.65, doigts=0.9), ellipsoide((0.095, 0.085, 0.120), t + V((0, 0.03, -0.02)), 36, 24), ellipsoide((0.30, 0.24, 0.24), (0, 1.40, 0.10), 40, 26),
@@ -581,7 +621,7 @@ def echo():
          "sommet": (0, 2.36, -0.06), "epaule": (0.175, 1.86, 0.0), "coude": (0.255, 1.42, 0.05), "poignet": (0.265, 0.98, -0.06), "doigts": (0.265, 0.84, -0.09),
          "hanche": (0.085, 1.28, 0.02), "genou": (0.105, 0.70, -0.05), "cheville": (0.10, 0.13, 0.04), "orteil": (0.105, 0.035, -0.10)}
     e = Etre("echo", bipede(b), C.PARENTS)
-    palette(e, "#2c2440", "#6b5a8c", "#191426", "#9d8ac0", "#b46bff", "#7d6f96")
+    palette(e, "#3a3148", "#8f83a2", "#191426", "#9d8ac0", "#b46bff", "#b7a8b4", "marbre", "#2a1d3e", 0.70, 78.0)
     rad = {"bassin": 0.62, "colonne": 0.58, "poitrine": 0.72, "cou": 0.62, "tete": 0.40, "bras": 0.58, "avant": 0.60, "main": 0.90, "cuisse": 0.62, "tibia": 0.58, "pied": 0.75}
     t = V(b["tete"])
 
@@ -678,7 +718,7 @@ def sondeur():
     par = {}
     ch = tentacules(os_, par, 7, (0, 0, 0.02), 0.10, 1.36, 0.35, 0.10, "poitrine")
     e = Etre("sondeur", os_, par, {"poitrine": 2.6})
-    palette(e, "#17302f", "#3d6b62", "#101c1f", "#6f9c94", "#3dffd2", "#4f7a6c")
+    palette(e, "#14302f", "#3f7a68", "#101c1f", "#6f9c94", "#3dffd2", "#7c8f6a", "ocelles", "#b08a4a", 0.70, 66.0)
     f = [ellipsoide((0.215, 0.150, 0.235), (0, 1.53, 0.0), 44, 28), ellipsoide((0.135, 0.120, 0.120), (0, 1.47, -0.15), 34, 22), ellipsoide((0.12, 0.13, 0.12), (0, 1.40, 0.05), 30, 20)]
     for i, pts in enumerate(ch):
         f.append(corde(pts, [0.040, 0.030, 0.020, 0.005] if i % 2 else [0.030, 0.021, 0.013, 0.004], 14))
@@ -720,7 +760,7 @@ def choeur():
         par["tete%d" % (i + 1)] = "cou%d" % (i + 1)
     ch = tentacules(os_, par, 6, (0, 0, 0.03), 0.09, 0.92, 0.12, 0.09, "bassin")
     e = Etre("choeur", os_, par, {"bassin": 1.5, "poitrine": 1.8})
-    palette(e, "#2f3244", "#666a80", "#171926", "#c7cbe0", "#9fc4ff", "#b9b6b8")
+    palette(e, "#3a3d4e", "#8a8d9e", "#171926", "#c7cbe0", "#9fc4ff", "#d0c8c0", "reseau", "#4c4766", 0.60, 82.0)
     f = [corde([(0, 0.88, 0.03), (0, 1.10, 0.01), (0, 1.36, 0.0), (0, 1.54, -0.02), (0, 1.66, -0.03)], [0.10, 0.115, 0.155, 0.135, 0.05], 30, 8, 0.85)]
     for (a, c, z) in tetes:
         f.append(corde([V((a[0] * 0.5, a[1] - 0.12, a[2] + 0.02)), a, c], [0.070, 0.044, 0.038], 18))
@@ -779,7 +819,7 @@ def architecte():
         par.update({"bras" + c: "poitrine", "avant" + c: "bras" + c, "main" + c: "avant" + c})
     ch = tentacules(os_, par, 8, (0, 0, 0.06), 0.13, 1.30, 0.10, 0.20, "bassin")
     e = Etre("architecte", os_, par, {"poitrine": 1.5, "bassin": 1.3})
-    palette(e, "#1f1029", "#54306b", "#150a1d", "#9a6fb8", "#d24dff", "#6a4a7a")
+    palette(e, "#22122c", "#5e3a72", "#150a1d", "#b08a58", "#d24dff", "#8a6684", "ocelles", "#c09a5c", 0.65, 64.0)
     # Jambes humaines écrasées dans le bassin, le bas du corps est fait de tentacules.
     for c, s in COTES:
         h_ = V((0.10 * s, 1.30, 0.04))
@@ -850,7 +890,7 @@ def architecte():
 def insecte():
     os_ = {"corps": ((0, 0, 0.05), (0, 0, -0.05))}
     e = Etre("insecte", os_, {})
-    palette(e, "#171a0e", "#3a4220", "#0d1008", "#6d7840", "#c6ff2e", "#6c7430")
+    palette(e, "#171a0e", "#46501f", "#0d1008", "#8a8040", "#c6ff2e", "#7c8430", "taches", "#0d0f07", 0.80, 70.0)
     f = [ellipsoide((0.022, 0.020, 0.030), (0, 0, -0.012), 24, 16), ellipsoide((0.018, 0.016, 0.018), (0, 0.002, -0.050), 20, 14), ellipsoide((0.024, 0.022, 0.044), (0, -0.004, 0.052), 24, 16)]
     e.sculpter(f, 0.0022, 3, 0.0012, 90, triangles=140)
     for s in (1, -1):
