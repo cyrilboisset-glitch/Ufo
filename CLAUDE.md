@@ -10,6 +10,9 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   sur un vrai téléphone ou une vraie tablette** : images/s, sons et commandes à vérifier.
 - Le 2026-12-24, refonte des graphismes demandée (« Améliore les graphisme au max ») : modèles,
   textures, décors, effets, portraits. Le poids en images/s de ces ajouts n'est pas mesuré.
+- Le 2026-12-25, tout refait (« Refais les graphismes »). Comparé à la version précédente, mêmes
+  scènes : ville en Moyen 6,1 M de triangles (+37 %) et 569 Mo de mémoire graphique (291 avant) ;
+  forêt en Moyen 2,3 M (−13 %) ; ville sur mobile 1,0 M (−17 %) et 243 Mo (116 avant).
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture

@@ -5,7 +5,7 @@
 | Godot Engine 4.8 (non inclus dans le dépôt) | godotengine.org | MIT |
 | Modèles 3D (`modeles/`) : tenues, armures, Arrivants, armes, appareils, véhicules, la plupart des décors | construits par les scripts `outils/modeles/` | œuvre du projet |
 | Corps et visages humains (base des soldats, des civils et de la carrure des Arrivants) | maillage et morphologies MakeHuman / MPFB2, tirés du paquet Python `anny` 0.6.2 (dossier `data/mpfb2`) | CC0 1.0 |
-| Image de la Terre (`textures/globe.img`) | « Blue Marble », tirée du paquet Python `basemap-data` 2.0.0, © 2011 Jeffrey Whitaker ; retouchée par `outils/terre.py` | MIT |
+| Image de la Terre (`textures/globe.img`) | « Blue Marble », tirée du paquet Python `basemap-data` 2.0.0, © 2011 Jeffrey Whitaker ; retouchée par `outils/terre.py` | MIT, voir `textures/LICENCE_globe.txt` |
 | Lumières des villes (`textures/globe_masques.img`) | dessinées d'après la liste des villes de GeoNames (geonames.org), tirée du paquet Python `geonamescache` 3.0.2 | données CC BY 4.0, paquet MIT |
 | Nuages, icônes, repères du globe | dessinés par `outils/terre.py`, `jeu/icones.gd` et `jeu/globe.gd` | œuvre du projet |
 | Polices Barlow et Barlow Condensed (`polices/barlow_*.police`) | © 2017 The Barlow Project Authors, github.com/jpt/barlow | SIL OFL 1.1, voir `polices/LICENCE_Barlow.txt` |
