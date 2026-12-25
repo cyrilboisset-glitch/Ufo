@@ -445,7 +445,9 @@ static func _habiller(n: Node3D, carte: Dictionary, p: Vector3i, o: int, biome: 
 	var d := _dehors(carte, p)
 	if d == Vector3i.ZERO:
 		return
-	poser(n, nom, Vector3.ZERO, atan2(d.x, d.y), 1.0, options)
+	var piece := poser(n, nom, Vector3.ZERO, atan2(d.x, d.y), 1.0, options)
+	if not nom.begins_with("auvent") and nom != "tas_bois" and nom != "toile":
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # trop petites pour qu'on le voie
 
 
 # --- Détails au sol -----------------------------------------------------------------

@@ -476,34 +476,6 @@ def palme(d):
     _carte_vegetale(d, "palme", dessin)
 
 
-def particules(d):
-    """Images des effets : bouffée de fumée ou de feu, éclair de bouche, choc."""
-    r = np.hypot(_X - 0.5, _Y - 0.5) * 2.0
-    n = bruit(241, 2.0, 2) * 0.7 + bruit(242, 1.4, 8) * 0.3
-    alpha = lisse(0.0, 0.75, 1.0 - r - (n - 0.5) * 1.1) * lisse(1.0, 0.8, r)
-    ombre = np.clip(1.05 - _Y * 0.35 + (bruit(243, 1.8, 3) - 0.5) * 0.5, 0, 1)
-    _petite(f"{d}/bouffee_a.img", np.dstack([ombre, ombre, ombre, alpha]))
-    a = np.arctan2(_Y - 0.5, _X - 0.5)
-    rayons = 0.34 + 0.6 * np.maximum(0, np.cos(a * 3.0)) ** 14 + 0.3 * np.maximum(0, np.cos(a * 5.0 + 1.3)) ** 20
-    etoile = np.clip(1.0 - r / rayons, 0, 1) ** 1.4 + np.clip(1.0 - r / 0.32, 0, 1)
-    blanc = np.ones_like(r)
-    _petite(f"{d}/etoile_a.img", np.dstack([blanc, blanc, blanc, np.clip(etoile * 1.3, 0, 1)]))
-    # Langue de feu : large en bas, pointue et déchirée en haut.
-    t = np.clip((0.95 - _Y) / 0.9, 0, 1)
-    tord = (bruit(244, 2.0, 2) - 0.5) * 0.34 * t + (bruit(245, 1.6, 6) - 0.5) * 0.16 * t
-    large = 0.34 * np.clip(np.sin(np.clip(t * 0.86 + 0.14, 0, 1) * math.pi), 0, 1) ** 0.9 * (1.0 - t * 0.35)
-    flamme = lisse(0.0, 0.55, 1.0 - np.abs(_X - 0.5 + tord) / np.maximum(large, 1e-3))
-    flamme *= lisse(0.0, 0.08, t) * lisse(1.0, 0.7, t) * (1.0 - lisse(0.55, 0.9, t) * lisse(0.45, 0.65, bruit(246, 1.5, 7)))
-    _petite(f"{d}/flamme_a.img", np.dstack([blanc, blanc, blanc, np.clip(flamme, 0, 1)]))
-    choc = np.exp(-((r - 0.82) / 0.07) ** 2) + 0.25 * lisse(0.3, 0.82, r) * lisse(0.9, 0.82, r)
-    _petite(f"{d}/choc_a.img", np.dstack([blanc, blanc, blanc, np.clip(choc * (0.7 + n * 0.6), 0, 1)]))
-
-
-def _petite(chemin, tableau):
-    Image.fromarray((np.clip(tableau, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").resize(
-        (128, 128), Image.LANCZOS).save(chemin, "WEBP", quality=92, method=5, exact=True)
-
-
 def nuances(d):
     """Trois bruits indépendants pour le sol (mélanges, flaques, teintes)."""
     img = np.dstack([bruit(221, 1.9, 3), bruit(222, 1.7, 4), bruit(223, 2.0, 2)])
@@ -512,7 +484,7 @@ def nuances(d):
 
 TOUTES = [nuances, herbe, terre, neige, sable, asphalte, plancher, tole, organique, glace, beton,
           brique, gres, bois, ecorce, roche, metal, rouille, tissu, blindage, armure,
-          branche_sapin, feuilles, palme, particules]
+          branche_sapin, feuilles, palme]
 
 if __name__ == "__main__":
     dossier = sys.argv[1]

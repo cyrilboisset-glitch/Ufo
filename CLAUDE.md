@@ -19,6 +19,10 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   Mesuré sur la même scène de ville, 0.4 puis 0.5 : Moyen 5,8 → 6,3 M de triangles, mémoire graphique
   438 → 396 Mo avec compression (790 sans) ; mobile 0,91 → 1,07 M et 143 → 188 Mo. La compression n'a
   tourné qu'en rendu logiciel : son gain sur une vraie carte graphique reste à constater.
+- Le 2026-12-25, version 0.6 (« Améliore encore les graphismes des décors et des combats ») : effets
+  simulés, murs qui cassent en morceaux, gravats, toits et étages, façades, nid et Fosse refaits.
+  Mesuré sur les mêmes scènes, 0.5 puis 0.6 (textures non compressées) : ville en Moyen 7,3 → 8,3 M de
+  triangles ; ville sur mobile 1,43 → 1,60 M ; forêt 2,6 → 2,7 M ; nid 14,8 → 9,7 M.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -79,6 +83,18 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   voit pas : 240 rayons, car 40 laissaient des trous sous les bretelles.
 - Fabrication en parallèle : deux ou trois cuissons à la fois au plus avec 15 Go de mémoire.
 - Mobile : la couleur des visages reste en 1024, les autres textures de personnages en 512.
+- Effets (`jeu/effets.gd`) : planches de 64 images calculées par un simulateur de gaz
+  (`outils/effets/fluide.py` → `textures/fx_*.img` : chaleur, lumière du haut, lumière de droite, opacité)
+  et éclairées par `jeu/fluide.gdshaderinc`. `Effets.simple` (mobile, web et niveau Bas) en réduit le nombre.
+- Destruction : `carte["ruines"]` garde ce qui occupait la case ; `Decors._ruine` y pose les gravats
+  (`outils/modeles/ruines.py`).
+- Toits (`jeu/toits.gd`) : bâtiments repérés sur la carte, un seul maillage par toit (`jeu/assemblage.gd`).
+  Un toit s'écarte s'il cache une unité visible, le curseur ou le centre de la vue ; il disparaît quand
+  60 % de l'intérieur est exploré ou qu'un mur tombe. Fermé, il prend l'éclairage de ce qui l'entoure.
+- Parois du nid et de la Fosse (`jeu/massif.gd`) : surface continue par morceaux de 8 cases, refaite
+  autour d'un mur détruit. Au-dessus du rez-de-chaussée, les anciens murs par case servent encore.
+- Façades : pièces de `outils/modeles/facades.py`, accrochées par `Decors._habiller` (mur à z = 0).
+- Brume au sol (`jeu/nappe.gdshader`) et incendies lointains : absents si `Effets.simple`.
 - `jeu/vitrine.gd` : personnage, Arrivant ou arme en 3D dans la fiche et l'encyclopédie.
 - Étalonnage des couleurs par décor : « ombres » et « clairs » dans `data/biomes.json`.
 - Les réverbères sont sur la couche 4, que leur propre lumière ignore, sinon leur cadre la découpe.

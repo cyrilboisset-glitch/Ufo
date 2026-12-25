@@ -18,8 +18,6 @@ const ENSEIGNES := ["CAFÉ", "HÔTEL", "BAR", "PHARMACIE", "LAVERIE", "TABAC", "
 const NEONS := ["neon_rose", "neon_bleu", "neon_vert", "neon_ambre"]
 const PART_EXPLOREE := 0.6 # part des pièces vues à partir de laquelle le toit disparaît
 
-static var _lettrage: FontFile
-
 var batiments: Array = []
 
 var _carte: Dictionary
@@ -27,6 +25,7 @@ var _biome := ""
 var _nuit := true
 var _rng := RandomNumberGenerator.new()
 var _fumees := 0
+var _lettrage: FontFile
 
 
 ## Repère les bâtiments fermés du rez-de-chaussée : [{cases, murs, interieur, etages}].
@@ -492,7 +491,7 @@ func _terrasse(a: Assemblage, b: Dictionary) -> void:
 				a.poutre("bois_sombre", c, c + f[2] * s * 0.42, 0.13, 0.13)
 
 
-static func _police() -> FontFile:
+func _police() -> FontFile:
 	if _lettrage == null:
 		_lettrage = FontFile.new()
 		_lettrage.data = FileAccess.get_file_as_bytes("res://polices/barlow_condensed_600.police")

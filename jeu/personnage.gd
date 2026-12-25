@@ -816,3 +816,9 @@ func _process(delta: float) -> void:
 	var voulue: Transform3D = c["tenue"]
 	_tenue = Transform3D(_tenue.basis.orthonormalized().slerp(voulue.basis.orthonormalized(), k), _tenue.origin.lerp(voulue.origin, k))
 	_resoudre()
+
+
+## Sans arme (un civil), la bouche du canon n'est rattachée à rien : il faut la libérer soi-même.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and is_instance_valid(bouche) and bouche.get_parent() == null:
+		bouche.free()

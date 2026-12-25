@@ -7,6 +7,8 @@ const Carte := preload("res://regles/carte.gd")
 const Decors := preload("res://jeu/decors.gd")
 const Matieres := preload("res://jeu/matieres.gd")
 const Terrain := preload("res://jeu/terrain.gd")
+const Toits := preload("res://jeu/toits.gd")
+const Massif := preload("res://jeu/massif.gd")
 
 const MISSIONS := {"village": "crash", "foret": "crash", "desert": "crash", "ville": "ville",
 	"industriel": "crash", "nid": "nid", "fosse": "fosse1", "base": "defense"}
@@ -81,5 +83,39 @@ func _milieu(biome: String) -> void:
 	var terrain := Terrain.new(carte, Donnees.lire("biomes")[biome], biome)
 	Decors.parsemer(etages, carte, biome, terrain)
 	Decors.horizon(racine, carte, biome, terrain)
+	_bati(racine, carte, biome)
 	verifier(_releve.erreurs.is_empty(), "%s : %s" % [biome, " | ".join(_releve.erreurs.slice(0, 3))])
 	racine.free()
+
+
+## Toits et parois : complets dès le départ, ouverts dès qu'un mur tombe ou que quelqu'un est dedans.
+func _bati(racine: Node3D, carte: Dictionary, biome: String) -> void:
+	if Massif.concerne(biome):
+		var parois := Massif.new()
+		racine.add_child(parois)
+		parois.batir(carte, biome)
+		verifier(parois.get_child_count() > 0, "%s : des parois" % biome)
+		return
+	var toits := Toits.new()
+	racine.add_child(toits)
+	toits.batir(carte, biome, true, {})
+	if biome in ["ville", "village", "foret", "industriel"]:
+		verifier(not toits.batiments.is_empty(), "%s : des bâtiments ont un toit" % biome)
+	for b: Dictionary in toits.batiments:
+		for q: Vector2i in b["interieur"]:
+			verifier(not Carte.objet(carte, Vector3i(q.x, q.y, 0)) in Toits.PAROIS, "%s : intérieur sans mur" % biome)
+	if toits.batiments.is_empty():
+		return
+	var premier: Dictionary = toits.batiments[0]
+	var dedans: Vector2i = premier["interieur"][0]
+	var ou := Vector3(dedans.x * 1.5, 0.9, dedans.y * 1.5)
+	var ciel := ou + Vector3(0, 30, 0)
+	verifier(toits.suivre(ciel, [ou], 0, 0.08) and not premier["ferme"], "%s : le toit s'écarte" % biome)
+	for i in 8:
+		toits.suivre(ciel, [], 0, 0.08)
+	verifier(premier["ferme"], "%s : le toit revient" % biome)
+	var avant := toits.batiments.size()
+	var mur: Vector2i = premier["murs"].keys()[0]
+	carte["ruines"] = {Carte.index(carte, Vector3i(mur.x, mur.y, 0)): Carte.Obj.MUR}
+	verifier(Toits.reperer(carte).size() == avant - 1, "%s : pas de toit sur une maison éventrée" % biome)
+	carte.erase("ruines")

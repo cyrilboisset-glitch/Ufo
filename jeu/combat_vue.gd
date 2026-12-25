@@ -93,6 +93,7 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	audio = audio_
 	var e: Dictionary = combat.e
 	biome = Donnees.lire("biomes")[e["biome"]]
+	Effets.simple = Matieres.petit or RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	nuit = e["nuit"]
 	_hasard.seed = 11
 	var carte: Dictionary = e["carte"]
@@ -155,7 +156,6 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	couche.add_child(marqueurs)
 	_creer_brume()
 	_creer_meteo()
-	Effets.simple = Matieres.petit or RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	appliquer_qualite(qualite)
 	_explore.resize(carte["w"] * carte["h"] * carte["n"])
 	_explore.fill(0)

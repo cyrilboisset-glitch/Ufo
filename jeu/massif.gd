@@ -197,7 +197,7 @@ static func _matiere(glace: bool) -> Material:
 		var s := StandardMaterial3D.new()
 		s.vertex_color_use_as_albedo = false
 		s.albedo_texture = Matieres.texture(nom + "_a")
-		s.albedo_color = Color(0.62, 0.80, 0.95) if glace else Color(0.62, 0.52, 0.62)
+		s.albedo_color = Color(0.62, 0.80, 0.95) if glace else Color(1.0, 0.50, 0.42)
 		s.normal_enabled = true
 		s.normal_texture = Matieres.texture(nom + "_n")
 		s.roughness = 0.28 if glace else 0.55
@@ -207,8 +207,8 @@ static func _matiere(glace: bool) -> Material:
 		s.emission_enabled = true
 		s.emission_texture = s.albedo_texture
 		s.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		s.emission = Color(0.3, 0.7, 1.0) if glace else Color(0.7, 0.35, 1.0)
-		s.emission_energy_multiplier = 0.16
+		s.emission = Color(0.3, 0.7, 1.0) if glace else Color(0.55, 0.42, 0.9)
+		s.emission_energy_multiplier = 0.11
 		m = s
 	else:
 		var s := ShaderMaterial.new()

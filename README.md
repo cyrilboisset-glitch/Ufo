@@ -63,6 +63,12 @@ Les fichiers de `textures/` et `modeles/` sont dans le dépôt : rien à refaire
     python -I outils/modeles/feuillages.py /tmp/cache       # rameaux et feuilles des arbres
     python outils/modeles/generer.py /tmp/glb        # armes, décors, véhicules (module bpy)
     godot --headless --path . -s outils/convertir.gd -- /tmp/glb
+    # Effets, simulés (il faut aussi Numba ; quelques minutes) :
+    python3 outils/effets/fluide.py textures explosion 128 256
+    python3 outils/effets/fluide.py textures souffle 96 128
+    python3 outils/effets/fluide.py textures fumee 96 192
+    python3 outils/effets/fluide.py textures feu 88 192
+    python3 outils/effets/marques.py textures
 
 Personnages et Arrivants (sculptés finement, puis « cuits » sur un modèle léger ; environ une
 minute chacun). Il faut le dossier `data/mpfb2` du paquet Python `anny` (MakeHuman, CC0) :
@@ -100,6 +106,7 @@ Globe (`bmng.jpg` du paquet `basemap-data`, `cities1000.json` du paquet `geoname
     godot --path . -s tests/photo_combat.gd -- --type=crash --biome=village --tout --sortie=/chemin/nom
     godot --path . -s tests/photo_base.gd -- --sortie=/chemin/nom
     godot --path . -s tests/photo_modeles.gd -- --sortie=/chemin/nom
+    godot --path . --fixed-fps 12 -s tests/photo_combat.gd -- --type=ville --effets --tout --sortie=/chemin/nom
     godot --path . -s tests/photo_ecrans.gd -- --sortie=/chemin --ecrans=titre,globe,fiche
 
 ## Mesurer les performances du PC
