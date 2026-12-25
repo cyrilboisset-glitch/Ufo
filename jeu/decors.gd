@@ -322,8 +322,8 @@ static func _details(sol: int, biome: String) -> Array:
 	return []
 
 
-## Parsème les cases libres ; un MultiMesh par modèle et par étage.
-static func parsemer(etages: Array, carte: Dictionary, biome: String, terrain: RefCounted) -> void:
+## Parsème les cases libres ; un MultiMesh par modèle et par étage. `rampe` : zone à laisser nue.
+static func parsemer(etages: Array, carte: Dictionary, biome: String, terrain: RefCounted, rampe := Rect2()) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 97
 	for z in carte["n"]:
@@ -342,6 +342,8 @@ static func parsemer(etages: Array, carte: Dictionary, biome: String, terrain: R
 					for i in d[2]:
 						var px: float = x * C + rng.randf_range(-0.6, 0.6)
 						var pz: float = y * C + rng.randf_range(-0.6, 0.6)
+						if z == 0 and rampe.has_point(Vector2(px, pz)):
+							continue
 						var sol: float = terrain.hauteur(px, pz) if z == 0 else 0.0
 						var taille := Vector3.ONE * rng.randf_range(0.7, 1.15)
 						if d[0] == "neige_tas":

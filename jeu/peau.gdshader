@@ -36,7 +36,9 @@ void fragment() {
 	SPECULAR = 0.36;
 	AO = o.r;
 	AO_LIGHT_AFFECT = 0.35;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
 	SSS_STRENGTH = 0.22;
+#endif
 	fin = zones.g;
 }
 

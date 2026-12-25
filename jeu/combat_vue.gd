@@ -94,7 +94,10 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 		for y in carte["h"]:
 			for x in carte["w"]:
 				_construire_case(Vector3i(x, y, z))
-	Decors.parsemer(_etages, carte, e["biome"], _terrain)
+	var rampe := Rect2()
+	if not e["transport"].is_empty() and e["type"] != "defense":
+		rampe = Rect2(_centre_transport() - Vector2(3.6, 4.2), Vector2(7.2, 8.0))
+	Decors.parsemer(_etages, carte, e["biome"], _terrain, rampe)
 	Decors.horizon(self, carte, e["biome"], _terrain)
 	_creer_transport()
 	_creer_lampes()
