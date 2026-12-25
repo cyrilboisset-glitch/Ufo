@@ -135,6 +135,9 @@ static func image(nom: String) -> Image:
 		var cote := 1024 if (nom.begins_with("m_tete_") and nom.ends_with("_a")) or nom == "cheveux" else (512 if nom.begins_with("m_") else 256)
 		if i.get_width() > cote:
 			i.resize(cote, cote * i.get_height() / i.get_width(), Image.INTERPOLATE_BILINEAR)
+	elif i.get_width() > 1024 and nom != "cheveux" and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# Niveau Bas : ce mode ne sait pas compresser, on y ménage la mémoire.
+		i.resize(1024, 1024 * i.get_height() / i.get_width(), Image.INTERPOLATE_BILINEAR)
 	return i
 
 

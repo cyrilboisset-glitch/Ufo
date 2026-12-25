@@ -30,7 +30,10 @@ void fragment() {
 	// Une onde remonte le corps ; elle ne s'éteint jamais tout à fait.
 	float onde = 0.62 + 0.38 * sin(TIME * 1.9 - pos_locale.y * 4.5);
 	float grain = 0.75 + 0.5 * texture(bruit, uv * 2.1 + vec2(0.0, TIME * 0.03)).g;
-	float eclairage = etat.b * etat.b * onde * grain;
+	// De loin, les traits fins se diluent dans l'image réduite : on compense pour qu'ils restent visibles.
+	vec2 pas = fwidth(UV) * vec2(textureSize(surface, 0));
+	float loin = clamp(log2(max(max(pas.x, pas.y), 1.0)) / 3.0, 0.0, 1.0);
+	float eclairage = pow(etat.b, mix(2.0, 1.25, loin)) * (1.0 + 0.5 * loin) * onde * grain;
 	vec2 grain_fin = texture(pores, UV * 14.0).rg * 2.0 - 1.0;
 	vec3 creux = texture(relief, UV).rgb;
 	creux.rg += grain_fin * 0.10 * (1.0 - etat.b);

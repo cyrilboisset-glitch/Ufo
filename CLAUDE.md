@@ -65,6 +65,12 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Shaders du jeu : `peau`, `cheveux`, `oeil`, `tenue`, `alien`, `decor` (textures projetées sur trois
   axes), `decor_photo`, `feuillage`. `surface.gdshaderinc` ajoute saleté, neige, sable et pluie selon
   le décor ; réglage par `Matieres.climat`.
+- Captures du rendu Mobile sans carte graphique : passer par `outils/essais/sans_demi_precision.c`, sinon
+  le pilote logiciel perd le soleil (constaté aussi sur une scène Godot vide). Avec elle, les réglages
+  mobiles sont équilibrés de jour et de nuit.
+- `jeu/compression_gpu.gd` : jamais chargé sur le web, où `RenderingDevice` n'existe pas (le jeu n'y
+  démarrait plus). Après chaque export web, l'ouvrir dans un navigateur.
+- Niveau Bas : textures limitées à 1024, car le mode Compatibilité ne compresse pas.
 - `jeu/compression.gd` compresse les textures au chargement avec la carte graphique (BC7 et BC5),
   car un jeu exporté ne peut pas utiliser le compresseur de l'éditeur. Sans effet en rendu
   logiciel, sauf `Compression.forcer`.
