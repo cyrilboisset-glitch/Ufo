@@ -7,6 +7,7 @@ uniform sampler2D profondeur : hint_depth_texture, filter_nearest;
 uniform sampler2D carte : filter_linear, repeat_disable;
 uniform vec2 dims = vec2(40.0, 40.0);
 uniform float niveaux = 1.0;
+uniform float jour = 0.0; // en plein jour, l'invisible reste plus clair
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -31,6 +32,8 @@ void fragment() {
 		ombre = texture(carte, uv).r;
 	}
 	// 0 : vu ; 0,5 : déjà exploré ; 1 : inconnu. L'inconnu reste lisible, froid et sombre.
-	vec3 connu = mix(vec3(1.0), vec3(0.55, 0.62, 0.76), smoothstep(0.0, 0.5, ombre));
-	ALBEDO = ciel ? vec3(1.0) : mix(connu, vec3(0.26, 0.32, 0.45), smoothstep(0.5, 1.0, ombre));
+	vec3 explore = mix(vec3(0.55, 0.62, 0.76), vec3(0.66, 0.72, 0.82), jour);
+	vec3 inconnu = mix(vec3(0.26, 0.32, 0.45), vec3(0.38, 0.44, 0.55), jour);
+	vec3 connu = mix(vec3(1.0), explore, smoothstep(0.0, 0.5, ombre));
+	ALBEDO = ciel ? vec3(1.0) : mix(connu, inconnu, smoothstep(0.5, 1.0, ombre));
 }

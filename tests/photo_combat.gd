@@ -44,6 +44,8 @@ func _derouler() -> void:
 	var config: Dictionary = campagne.config_combat(m["id"], ids)
 	if _args["biome"] != "":
 		config["biome"] = _args["biome"]
+	if _args.has("jour"):
+		config["nuit"] = false
 	var combat := Combat.new()
 	combat.creer(config)
 	jeu._fermer_menu()

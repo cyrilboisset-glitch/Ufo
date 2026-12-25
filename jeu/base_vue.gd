@@ -23,7 +23,7 @@ var _gens: Array = [] # [personnage, centre, but, attente]
 var _rng := RandomNumberGenerator.new()
 # Un peu devant le centre : la base monte à l'écran et laisse la place aux boutons.
 var _cible := Vector3(3 * T, 0, 2.7 * T)
-var _distance := 39.0
+var _distance := 35.0
 var _angle := 0.0
 var _doigts := {}
 var _appui := Vector2.ZERO
@@ -39,8 +39,8 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.02, 0.025, 0.04)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.4, 0.5, 0.7)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.42, 0.52, 0.72)
+	env.ambient_light_energy = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.3 if RenderingServer.get_current_rendering_method() != "gl_compatibility" else 1.25
 	env.glow_enabled = true
@@ -52,7 +52,7 @@ func _ready() -> void:
 	add_child(monde)
 	var soleil := DirectionalLight3D.new()
 	soleil.rotation_degrees = Vector3(-60, -25, 0)
-	soleil.light_energy = 0.7
+	soleil.light_energy = 0.85
 	soleil.light_color = Color(0.85, 0.9, 1.0)
 	soleil.shadow_enabled = not OS.has_feature("web")
 	add_child(soleil)
@@ -84,11 +84,8 @@ func montrer(campagne_: RefCounted, base_: Dictionary) -> void:
 	for n in _salles.get_children():
 		n.queue_free()
 	_gens.clear()
-	var fond := Matieres.materiau("roche").duplicate() as StandardMaterial3D
-	fond.albedo_color = fond.albedo_color.darkened(0.6)
-	_boite(_salles, Vector3(11 * T, 1.0, 9 * T), fond, Vector3(3 * T, -0.9, 2 * T))
-	_creer_abords()
 	var reliees := Campagne.connectees(base)
+	_creer_roche(reliees)
 	var appareils: Array = campagne.appareils_de(base["id"])
 	for y in 5:
 		for x in 7:
@@ -101,11 +98,14 @@ func montrer(campagne_: RefCounted, base_: Dictionary) -> void:
 				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 					voisine = voisine or reliees.has(c + d)
 				if voisine:
-					var marque := Materiaux.lumineux(Color(0.2, 0.5, 0.7), 0.7)
-					for cote: Array in [[Vector3(T * 0.8, 0.05, 0.08), Vector3(0, 0, T * 0.4)], [Vector3(T * 0.8, 0.05, 0.08), Vector3(0, 0, -T * 0.4)],
-							[Vector3(0.08, 0.05, T * 0.8), Vector3(T * 0.4, 0, 0)], [Vector3(0.08, 0.05, T * 0.8), Vector3(-T * 0.4, 0, 0)]]:
-						_boite(_salles, cote[0], marque, centre + cote[1] + Vector3(0, -0.35, 0))
-					_texte(centre + Vector3(0, 0.2, 0), "+", Color(0.4, 0.8, 1.0), 140)
+					# Emplacement libre : quatre équerres au sol, plus discrètes qu'un cadre entier.
+					var marque := Materiaux.lumineux(Color(0.2, 0.5, 0.7), 0.8)
+					for sx: float in [-1.0, 1.0]:
+						for sz: float in [-1.0, 1.0]:
+							var coin := centre + Vector3(sx * T * 0.36, 0.1, sz * T * 0.36)
+							_boite(_salles, Vector3(0.9, 0.05, 0.09), marque, coin - Vector3(sx * 0.45, 0, 0))
+							_boite(_salles, Vector3(0.09, 0.05, 0.9), marque, coin - Vector3(0, 0, sz * 0.45))
+					_texte(centre + Vector3(0, 0.3, 0), "+", Color(0.4, 0.8, 1.0, 0.85), 110)
 
 
 func selectionner(c: Vector2i) -> void:
@@ -147,8 +147,8 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 			_boite(n, morceau, mur, position_ + decal)
 	var lumiere := OmniLight3D.new()
 	lumiere.position = Vector3(0, 2.6, 0)
-	lumiere.omni_range = 5.5
-	lumiere.light_energy = 1.2
+	lumiere.omni_range = 6.5
+	lumiere.light_energy = 2.3
 	lumiere.light_color = AMBRE if type in ["quartiers", "atelier", "entrepot"] else Color(0.7, 0.85, 1.0)
 	n.add_child(lumiere)
 	if salle["reste"] > 0:
@@ -192,7 +192,9 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 						_boite(n, Vector3(0.08, 0.75, 0.9), metal, Vector3(cote * 1.7 + x, 0.38, z))
 					_boite(n, Vector3(1.66, 0.16, 0.78), Matieres.materiau("tissu_bleu"), Vector3(cote * 1.7, 0.45, z))
 					_boite(n, Vector3(0.4, 0.12, 0.6), Matieres.materiau("tissu"), Vector3(cote * 2.3, 0.57, z))
-			Decors.poser(n, "barils", Vector3(0, 0, -2.2))
+			Decors.poser(n, "armoire", Vector3(0, 0, -2.3), PI, 0.9)
+			_boite(n, Vector3(0.9, 0.08, 1.5), Matieres.materiau("bois"), Vector3(0, 0.62, 0.9))
+			_boite(n, Vector3(0.12, 0.6, 1.1), metal, Vector3(0, 0.3, 0.9))
 			_habiter(centre, mini(5, ceili(campagne.s["soldats"].size() / 4.0)), Color(0.19, 0.24, 0.2), true)
 		"laboratoire":
 			for i in 3:
@@ -236,12 +238,13 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 			Decors.poser(n, "barils", Vector3(-2.0, 0, 1.6), 1.6)
 			_habiter(centre, mini(4, ceili(campagne.s["ingenieurs"] / 7.0)), Color(0.85, 0.5, 0.1))
 		"entrepot":
-			for i in 9:
-				var p := Vector3(-1.9 + (i % 3) * 1.9, 0, -1.9 + (i / 3) * 1.35)
-				var quoi: String = ["pile_caisses", "barils", "pile_caisses", "cuve", "barils"][rng.randi() % 5]
-				Decors.poser(n, quoi, p, rng.randf_range(-0.3, 0.3), rng.randf_range(0.85, 1.05) * (0.75 if quoi == "cuve" else 1.0))
-				if rng.randf() < 0.3 and quoi == "pile_caisses":
-					Decors.poser(n, "barils", p + Vector3(0, 0.9, 0), rng.randf(), 0.6)
+			# Rayonnages au fond, palettes rangées devant.
+			for i in 3:
+				Decors.poser(n, "etagere", Vector3(-1.75 + i * 1.75, 0, -2.35), 0.0, 1.05)
+			for i in 6:
+				var p := Vector3(-1.9 + (i % 3) * 1.9, 0, -0.6 + (i / 3) * 1.7)
+				var quoi: String = ["caisses_mili", "pile_caisses", "barils", "cartons", "groupe", "caisses_mili"][(i + c.x) % 6]
+				Decors.poser(n, quoi, p, rng.randf_range(-0.2, 0.2), rng.randf_range(0.95, 1.1))
 			_habiter(centre, 1, Color(0.3, 0.3, 0.35))
 		"hangar":
 			var rang := 0
@@ -310,21 +313,73 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 			Decors.poser(n, "barils", Vector3(-2.0, 0, -1.8), 0.5)
 
 
-## Rochers autour de la base, pour qu'elle ne flotte pas dans le vide.
-func _creer_abords() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 17
-	for i in 150:
-		var x := rng.randf_range(-T * 1.8, T * 7.8)
-		var z := rng.randf_range(-T * 1.9, T * 5.6)
-		if x > -T * 0.75 and x < T * 6.75 and z > -T * 0.75 and z < T * 4.75:
-			continue
-		Decors.poser(_salles, "rocher_1" if i % 2 else "rocher_2", Vector3(x, -0.6, z), rng.randf() * TAU,
-			rng.randf_range(1.2, 4.0))
+## La base est creusée dans la montagne : la roche monte entre les salles et tout autour, et
+## s'abaisse devant elles pour ne rien cacher. Un seul maillage, éclairé par les salles.
+func _creer_roche(reliees: Dictionary) -> void:
+	var relief := FastNoiseLite.new()
+	relief.seed = 17
+	relief.frequency = 0.09
+	relief.fractal_octaves = 4
+	const PAS := 0.75
+	const X0 := -3.0 * T
+	const Z0 := -2.5 * T
+	var nx := int(12.0 * T / PAS)
+	var nz := int(9.5 * T / PAS)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in nz + 1:
+		for i in nx + 1:
+			var x := X0 + i * PAS
+			var z := Z0 + j * PAS
+			var haut := _hauteur_roche(x, z, reliees, relief)
+			# La couleur fonce avec la profondeur et loin des salles.
+			var loin := clampf(maxf(absf(x - 3.0 * T) / (5.0 * T), absf(z - 2.0 * T) / (4.4 * T)), 0.0, 1.0)
+			var ton := lerpf(0.62, 0.16, loin * loin) * (0.85 + relief.get_noise_2d(x * 5.0, z * 5.0) * 0.5)
+			st.set_color(Color(ton, ton * 0.98, ton * 0.95))
+			st.add_vertex(Vector3(x, haut, z))
+	for j in nz:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			for k: int in [a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var roche := Matieres.materiau("roche").duplicate() as StandardMaterial3D
+	roche.vertex_color_use_as_albedo = true
+	m.material_override = roche
+	_salles.add_child(m)
+
+
+func _hauteur_roche(x: float, z: float, reliees: Dictionary, relief: FastNoiseLite) -> float:
+	var haut := 2.6 + relief.get_noise_2d(x, z) * 3.4 + maxf(0.0, 0.5 * T - z) * 0.16
+	haut += maxf(0.0, maxf(-0.6 * T - x, x - 6.6 * T)) * 0.22
+	for c: Vector2i in base["cases"]:
+		var dx := absf(x - c.x * T) - T / 2.0
+		var dz := z - c.y * T
+		var bord := maxf(dx, absf(dz) - T / 2.0)
+		if bord < 0.35:
+			return -0.8 # sous le plancher de la salle
+		# Devant une salle, la roche reste basse : on la regarde de ce côté.
+		if dz > 0.0 and dx < 1.5:
+			haut = minf(haut, 0.05 + maxf(0.0, dz - T / 2.0 - 1.0) * 0.5 + maxf(0.0, dx) * 0.8)
+		haut = minf(haut, 1.5 + bord * 0.55 + relief.get_noise_2d(x * 2.0, z * 2.0) * 0.8)
+	for y in 5:
+		for x_ in 7:
+			var c := Vector2i(x_, y)
+			if base["cases"].has(c):
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if reliees.has(c + d):
+					# Emplacement prêt à creuser : une alvéole à fond plat.
+					var bord := maxf(absf(x - c.x * T), absf(z - c.y * T)) - T * 0.42
+					haut = minf(haut, maxf(0.0, bord) * 1.6 + relief.get_noise_2d(x * 6.0, z * 6.0) * 0.12)
+					break
+	return haut
 
 
 func _avion(n: Node3D, type: String) -> void:
-	var echelle: float = {"albatros": 0.66, "faucon": 0.8, "gerfaut": 0.82}.get(type, 0.75)
+	var echelle: float = {"albatros": 0.56, "faucon": 0.8, "gerfaut": 0.82}.get(type, 0.75)
 	Decors.poser(n, type if type in ["albatros", "faucon", "gerfaut"] else "faucon", Vector3.ZERO, 0.0, echelle)
 
 

@@ -305,8 +305,14 @@ static func fenetre(titre_: String, fermer: Callable, largeur: float = 640.0, ha
 	var ajuster := func() -> void:
 		var libre := fond.get_viewport_rect().size
 		var l := minf(largeur, libre.x - 24)
-		var h := minf(hauteur, libre.y - 70)
-		defilement.custom_minimum_size = Vector2(l - 26, h - 24)
+		var h := minf(hauteur, libre.y - 70) - 24
+		# Les petites fenêtres (messages) prennent juste la hauteur de leur contenu.
+		if hauteur <= 420:
+			h = minf(h, contenu.get_combined_minimum_size().y)
+		defilement.custom_minimum_size = Vector2(l - 26, h)
+	contenu.minimum_size_changed.connect(func() -> void:
+		if hauteur <= 420 and fond.is_inside_tree():
+			ajuster.call_deferred())
 	fond.tree_entered.connect(func() -> void:
 		ajuster.call()
 		fond.get_viewport().size_changed.connect(ajuster))

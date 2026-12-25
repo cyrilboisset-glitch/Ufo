@@ -98,9 +98,10 @@ func _derouler() -> void:
 	while campagne.s["interception"].is_empty() and Time.get_ticks_msec() < fin and campagne.ovni(ovni["id"]) != {}:
 		await process_frame
 	if not campagne.s["interception"].is_empty():
-		await _attendre(20)
-		await _photo("s08_interception")
+		# Cliquer d'abord : la poursuite avance en temps réel et peut finir pendant la photo.
+		await _attendre(2)
 		await _presser("Agressive")
+		await _photo("s08_interception")
 		while not campagne.s["interception"].is_empty() and Time.get_ticks_msec() < fin:
 			await process_frame
 	else:

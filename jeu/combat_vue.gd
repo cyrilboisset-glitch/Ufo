@@ -39,6 +39,7 @@ var distance := 24.0
 var camera := Camera3D.new()
 
 var _env := Environment.new()
+var _energie_soleil := 1.0
 var _soleil := DirectionalLight3D.new()
 var _lampes: Array[Light3D] = []
 var _meteo := GPUParticles3D.new()
@@ -142,9 +143,12 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 func appliquer_qualite(niveau_q: Dictionary) -> void:
 	Qualite.appliquer(niveau_q, _env, _soleil, _lampes, _meteo, get_viewport())
 	_env.tonemap_exposure *= float(biome.get("exposition", 1.0))
-	# Le mode Compatibilité brûle les sols enneigés.
-	if combat.e["biome"] in ["village", "fosse"] and RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		_env.tonemap_exposure *= 0.75
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# Ce mode ajoute les lumières à ombres après coup, sans les compresser : la lune y brûle
+		# les tenues claires, les sols pavés et la neige.
+		_soleil.light_energy = _energie_soleil * (0.5 if (nuit or combat.e["biome"] == "base") and niveau_q["ombres"] else 1.0)
+		if combat.e["biome"] in ["village", "fosse"]:
+			_env.tonemap_exposure *= 0.75
 	# Léger flou au loin, pour la profondeur, sur les réglages les plus beaux.
 	if niveau_q.get("flou", false):
 		var objectif := CameraAttributesPractical.new()
@@ -206,7 +210,8 @@ func _creer_ambiance() -> void:
 	we.environment = _env
 	add_child(we)
 	_soleil.light_color = Color(biome["lumiere"]) if nuit or biome["nom"] == "Désert" else Color(1.0, 0.95, 0.88)
-	_soleil.light_energy = float(biome["nuit_cle"]) if nuit else 1.5
+	_soleil.light_energy = float(biome["nuit_cle"]) if nuit else float(biome.get("jour_cle", 1.5))
+	_energie_soleil = _soleil.light_energy
 	# La lune passe derrière la scène et détache les silhouettes ; le jour, ombres longues.
 	_soleil.rotation_degrees = Vector3(-40, 152, 0) if nuit else (Vector3(-26, 52, 0) if biome["nom"] == "Désert" else Vector3(-48, 34, 0))
 	_soleil.light_angular_distance = 0.6
@@ -217,7 +222,7 @@ func _creer_ambiance() -> void:
 	# Appoint sans ombre, du côté de la caméra : les faces sombres gardent leur dessin.
 	var appoint := DirectionalLight3D.new()
 	appoint.light_color = Color(biome["nuit_ambiante"]).lightened(0.35) if nuit else Color(0.72, 0.82, 1.0)
-	appoint.light_energy = float(biome["nuit_appoint"]) if nuit else 0.25
+	appoint.light_energy = float(biome["nuit_appoint"]) if nuit else float(biome.get("jour_appoint", 0.25))
 	appoint.light_specular = 0.15
 	appoint.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	appoint.rotation_degrees = Vector3(-50, 10, 0) if nuit else Vector3(-35, -140, 0)
@@ -423,6 +428,7 @@ func _creer_brume() -> void:
 	_brume_image.fill(Color(1, 0, 0))
 	_brume_texture = ImageTexture.create_from_image(_brume_image)
 	m.set_shader_parameter("carte", _brume_texture)
+	m.set_shader_parameter("jour", 0.0 if nuit or combat.e["biome"] == "base" else 1.0)
 	m.set_shader_parameter("dims", Vector2(carte["w"], carte["h"]))
 	m.set_shader_parameter("niveaux", float(carte["n"]))
 	m.render_priority = -10

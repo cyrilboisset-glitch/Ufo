@@ -51,7 +51,11 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Transport `navette` : vu en coupe pendant le combat ; `albatros`, fermé, sert au hangar.
 - Gros objets : les cases voisines forment une seule voiture, un fourgon ou un conteneur
   (`_gros` dans `jeu/decors.gd`).
-- Nuit : lune, lumière d'appoint, ambiance et exposition par biome dans `data/biomes.json`.
+- Compatibilité (niveau Bas) : la lune y est réduite de moitié, car ce mode ajoute les lumières à
+  ombres sans les compresser (`appliquer_qualite` dans `jeu/combat_vue.gd`).
+- Vue de la base : creusée dans un relief de roche calculé (`_creer_roche` dans `jeu/base_vue.gd`).
+- Écran de moins de 520 points de haut : boutons serrés, icône au-dessus (`UI.compacter`).
+- Jour et nuit : lune, lumière d'appoint, ambiance et exposition par biome dans `data/biomes.json`.
 - Globe : `outils/terre.py` (image satellite MIT, villes GeoNames CC BY). Les cartes de nuit de
   la NASA trouvées dans d'autres paquets sont écartées : origine non prouvée.
 - Interface : thème dans `jeu/ui.gd`, icônes au trait dans `jeu/icones.gd`, police Barlow (OFL).
