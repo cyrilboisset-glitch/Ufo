@@ -3,6 +3,24 @@
 extends RefCounted
 
 const Qualite := preload("res://scripts/qualite.gd")
+const Compression := preload("res://jeu/compression.gd")
+const PEAU := preload("res://jeu/peau.gdshader")
+const TENUE := preload("res://jeu/tenue.gdshader")
+const OEIL := preload("res://jeu/oeil.gdshader")
+const CHEVEUX := preload("res://jeu/cheveux.gdshader")
+const DECOR := preload("res://jeu/decor.gdshader")
+const DECOR_PHOTO := preload("res://jeu/decor_photo.gdshader")
+const FEUILLAGE := preload("res://jeu/feuillage.gdshader")
+
+## biome : [couleur de ce qui se dépose sur le dessus des objets, force, rugosité]
+const DEPOTS := {
+	"village": [Color(0.80, 0.85, 0.92), 1.0, 0.85],
+	"fosse": [Color(0.70, 0.80, 0.90), 0.55, 0.7],
+	"desert": [Color(0.74, 0.54, 0.38), 0.6, 0.95],
+	"ville": [Color(0.40, 0.38, 0.36), 0.35, 0.95],
+}
+## Matières vivantes ou gelées : ni coulures, ni boue.
+const PROPRES: Array[String] = ["neige", "glace", "organique", "chair_sombre", "carapace", "os_noir"]
 
 ## Couches du sol, dans l'ordre du tableau de textures. Le type de sol t de la
 ## carte utilise la couche t - 1 ; les suivantes servent de variantes.
@@ -85,19 +103,33 @@ const LUMINEUX := {
 ## Matières des modèles scannés (surfaces « photo_… ») ; celles-ci sont découpées.
 const DECOUPES: Array[String] = ["fougere"]
 
+static var meteo := "" # « neige » ou « pluie » : les tenues en portent la trace
 static var petit := false # mobile et web : textures réduites
+static var _depot: Array = []
+static var _abri: ImageTexture
+static var _abri_dims := Vector3(1, 1, 0)
+static var _vernis: Shader
 static var _textures := {}
 static var _materiaux := {}
 static var _sols: Array = []
+
+
+## Règle le temps qu'il fait pour les matières créées ensuite. `abris` : cases couvertes, étage par étage.
+static func climat(biome: String, meteo_: String, abris: Image = null, dims := Vector3(1, 1, 0)) -> void:
+	_materiaux.clear()
+	meteo = meteo_
+	_depot = DEPOTS.get(biome, [])
+	_abri = ImageTexture.create_from_image(abris) if abris else null
+	_abri_dims = dims
 
 
 static func image(nom: String) -> Image:
 	var i := Image.new()
 	i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://textures/%s.img" % nom))
 	if petit:
-		var cote := 512 if nom.begins_with("m_") else 256
+		var cote := 512 if nom.begins_with("m_") else (1024 if nom == "cheveux" else 256)
 		if i.get_width() > cote:
-			i.resize(cote, cote, Image.INTERPOLATE_BILINEAR)
+			i.resize(cote, cote * i.get_height() / i.get_width(), Image.INTERPOLATE_BILINEAR)
 	return i
 
 
@@ -105,6 +137,9 @@ static func texture(nom: String) -> ImageTexture:
 	if not _textures.has(nom):
 		var i := image(nom)
 		i.generate_mipmaps(nom.ends_with("_n"))
+		# Les mèches gardent leur netteté : planche unique, non compressée.
+		if not petit and nom != "cheveux":
+			i = Compression.compresser(i, nom.ends_with("_n"))
 		_textures[nom] = ImageTexture.create_from_image(i)
 	return _textures[nom]
 
@@ -129,7 +164,7 @@ static func sols() -> Array:
 				var i := image("%s_%s" % [nom, suffixe])
 				i.convert(Image.FORMAT_RGBA8 if suffixe == "a" else Image.FORMAT_RGB8)
 				i.generate_mipmaps(suffixe == "n")
-				images.append(i)
+				images.append(i if petit else Compression.compresser(i, suffixe == "n"))
 			var t := Texture2DArray.new()
 			t.create_from_images(images)
 			_sols.append(t)
@@ -148,8 +183,50 @@ static func connait(nom: String) -> bool:
 		"brin", "brin_sec"]
 
 
+static func _decor(m: ShaderMaterial, usure: float, depose := true) -> void:
+	m.set_shader_parameter("bruit", texture("bruit"))
+	m.set_shader_parameter("usure", usure)
+	m.set_shader_parameter("pluie", 1.0 if meteo == "pluie" else 0.0)
+	if not _depot.is_empty() and depose:
+		m.set_shader_parameter("depot", _depot[0])
+		m.set_shader_parameter("depot_force", _depot[1])
+		m.set_shader_parameter("depot_mat", _depot[2])
+	if _abri:
+		m.set_shader_parameter("abri", _abri)
+		m.set_shader_parameter("abri_dims", _abri_dims)
+
+
+static func _feuillage(motif: String, teinte: Color, travers: Color, seuil: float, vent: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = FEUILLAGE
+	if motif == "":
+		m.set_shader_parameter("uni", true)
+	else:
+		m.set_shader_parameter("couleurs", texture(motif + "_a"))
+		m.set_shader_parameter("relief", texture(motif + "_n"))
+	m.set_shader_parameter("bruit", texture("bruit"))
+	m.set_shader_parameter("teinte", teinte)
+	m.set_shader_parameter("travers", travers)
+	m.set_shader_parameter("seuil", seuil)
+	m.set_shader_parameter("vent", vent)
+	m.set_shader_parameter("pluie", 1.0 if meteo == "pluie" else 0.0)
+	m.set_shader_parameter("neige", 1.0 if meteo == "neige" else 0.0)
+	return m
+
+
 ## Matière photographiée d'un modèle scanné : textures posées selon ses UV.
-static func _photo(cle: String) -> StandardMaterial3D:
+static func _photo(cle: String) -> Material:
+	if not petit:
+		if cle in DECOUPES:
+			return _feuillage("p_" + cle, Color.WHITE, Color(0.2, 0.24, 0.12), 0.4, 0.05)
+		var d := ShaderMaterial.new()
+		d.shader = DECOR_PHOTO
+		d.set_shader_parameter("couleurs", texture("p_%s_a" % cle))
+		d.set_shader_parameter("relief", texture("p_%s_n" % cle))
+		d.set_shader_parameter("surface", texture("p_%s_o" % cle))
+		d.set_shader_parameter("metal", 1.0 if cle.begins_with("baril") else 0.0)
+		_decor(d, 0.6)
+		return d
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = texture("p_%s_a" % cle)
 	m.normal_enabled = true
@@ -174,31 +251,64 @@ static func _photo(cle: String) -> StandardMaterial3D:
 
 
 ## Matière d'un modèle cuit (surfaces « m_… ») : couleur, relief et état de surface propres.
-## Une teinte la décline (peau, cheveux, vêtements) ; le liseré détache la silhouette.
-static func atlas(nom: String, teinte := Color.WHITE, lisere := 0.0) -> StandardMaterial3D:
-	var cle := "%s %s %.2f" % [nom, teinte.to_html(), lisere]
+## Une teinte la décline (peau, vêtements) ; le liseré détache la silhouette.
+static func atlas(nom: String, teinte := Color.WHITE, lisere := 0.0) -> ShaderMaterial:
+	var cle := "%s %s %.2f %s" % [nom, teinte.to_html(), lisere, meteo]
 	if not _materiaux.has(cle):
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = texture(nom + "_a")
-		m.albedo_color = teinte
-		m.normal_enabled = true
-		m.normal_texture = texture(nom + "_n")
-		var orm := texture(nom + "_o")
-		m.ao_enabled = true
-		m.ao_texture = orm
-		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-		m.ao_light_affect = 0.35
-		m.roughness_texture = orm
-		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
-		m.metallic = 1.0
-		m.metallic_texture = orm
-		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
-		if lisere > 0.0:
-			m.rim_enabled = true
-			m.rim = lisere
-			m.rim_tint = 0.4
-		if nom.begins_with("m_soldat") or nom.begins_with("m_civil"):
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED # un col ouvert montre sa doublure, pas le décor
+		var m := ShaderMaterial.new()
+		m.shader = TENUE
+		m.set_shader_parameter("couleurs", texture(nom + "_a"))
+		m.set_shader_parameter("relief", texture(nom + "_n"))
+		m.set_shader_parameter("surface", texture(nom + "_o"))
+		m.set_shader_parameter("trame", texture("tissu_n"))
+		m.set_shader_parameter("bruit", texture("bruit"))
+		m.set_shader_parameter("teinte", teinte)
+		m.set_shader_parameter("lisere", lisere)
+		m.set_shader_parameter("neige", 0.85 if meteo == "neige" else 0.0)
+		m.set_shader_parameter("pluie", 0.9 if meteo == "pluie" else 0.0)
+		_materiaux[cle] = m
+	return _materiaux[cle]
+
+
+## Peau d'un visage : teint, couleur des poils, crâne tondu ou non, barbe naissante.
+static func peau(tete: String, teint: Color, poils: Color, barbe: float, crane := 1.0) -> ShaderMaterial:
+	var cle := "peau %s %s %s %.2f %.2f" % [tete, teint.to_html(), poils.to_html(), barbe, crane]
+	if not _materiaux.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = PEAU
+		m.set_shader_parameter("couleurs", texture("m_tete_%s_a" % tete))
+		m.set_shader_parameter("relief", texture("m_tete_%s_n" % tete))
+		m.set_shader_parameter("surface", texture("m_tete_%s_o" % tete))
+		m.set_shader_parameter("grain", texture("grain_peau"))
+		m.set_shader_parameter("teint", teint)
+		m.set_shader_parameter("poils", poils)
+		m.set_shader_parameter("barbe", barbe)
+		m.set_shader_parameter("crane", crane)
+		_materiaux[cle] = m
+	return _materiaux[cle]
+
+
+static func oeil(iris: Color) -> ShaderMaterial:
+	var cle := "oeil " + iris.to_html()
+	if not _materiaux.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = OEIL
+		m.set_shader_parameter("dessin", texture("oeil"))
+		m.set_shader_parameter("iris", iris)
+		_materiaux[cle] = m
+	return _materiaux[cle]
+
+
+## surface : « meches », « ras », « boucles » ou « cils ».
+static func cheveux(surface: String, couleur: Color) -> ShaderMaterial:
+	var cle := "cheveux %s %s" % [surface, couleur.to_html()]
+	if not _materiaux.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = CHEVEUX
+		var canal: int = {"ras": 1, "boucles": 2}.get(surface, 0)
+		m.set_shader_parameter("dessin", texture("ras" if canal > 0 else "cheveux"))
+		m.set_shader_parameter("canal", canal)
+		m.set_shader_parameter("couleur", couleur)
 		_materiaux[cle] = m
 	return _materiaux[cle]
 
@@ -208,6 +318,48 @@ static func _creer(nom: String) -> Material:
 		return atlas(nom)
 	if nom.begins_with("photo_"):
 		return _photo(nom.trim_prefix("photo_"))
+	if not petit:
+		match nom:
+			"sapin":
+				return _feuillage("branche_sapin", Color(0.62, 0.74, 0.70), Color(0.16, 0.22, 0.10), 0.3, 0.012)
+			"feuillage":
+				return _feuillage("feuilles", Color(0.80, 0.82, 0.72), Color(0.16, 0.22, 0.10), 0.3, 0.02)
+			"palme":
+				return _feuillage("palme", Color.WHITE, Color(0.16, 0.22, 0.10), 0.3, 0.02)
+			"brin":
+				return _feuillage("", Color(0.3, 0.38, 0.15), Color(0.16, 0.22, 0.10), 0.3, 0.12)
+			"brin_sec":
+				return _feuillage("", Color(0.62, 0.50, 0.27), Color(0.25, 0.2, 0.1), 0.3, 0.12)
+	if not petit and DEFINITIONS.has(nom):
+		return _projete(nom, false)
+	return standard(nom)
+
+
+## Matière projetée sur trois axes, dans le repère du monde ou de l'objet.
+static func _projete(nom: String, objet: bool) -> ShaderMaterial:
+	var d: Array = DEFINITIONS[nom]
+	var m := ShaderMaterial.new()
+	m.shader = DECOR
+	if nom.begins_with("auto_") or nom in ["peint_bleu", "peint_rouge", "peint_blanc"]:
+		if _vernis == null:
+			_vernis = Shader.new()
+			_vernis.code = DECOR.code.replace("// OPTIONS", "#define VERNIS")
+		m.shader = _vernis
+	m.set_shader_parameter("couleurs", texture(d[0] + "_a"))
+	m.set_shader_parameter("relief", texture(d[0] + "_n"))
+	m.set_shader_parameter("surface", texture(d[0] + "_o"))
+	m.set_shader_parameter("teinte", d[1])
+	m.set_shader_parameter("echelle", 1.0 / float(d[2]))
+	m.set_shader_parameter("rugosite", d[3])
+	m.set_shader_parameter("metal", d[4])
+	m.set_shader_parameter("force", d[5])
+	m.set_shader_parameter("objet", objet)
+	_decor(m, 0.25 if nom in PROPRES else 1.0, not nom in PROPRES)
+	return m
+
+
+## Version simple, pour les petits appareils et les cas particuliers.
+static func standard(nom: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	if LUMINEUX.has(nom):
@@ -311,9 +463,11 @@ static func _creer(nom: String) -> Material:
 static func mobile(nom: String) -> Material:
 	var cle := "mobile_" + nom
 	if not _materiaux.has(cle):
-		var m := materiau(nom).duplicate() as StandardMaterial3D
-		if m.uv1_world_triplanar:
-			m.uv1_world_triplanar = false
+		if not petit and DEFINITIONS.has(nom):
+			_materiaux[cle] = _projete(nom, true)
+			return _materiaux[cle]
+		var m := standard(nom)
+		m.uv1_world_triplanar = false
 		_materiaux[cle] = m
 	return _materiaux[cle]
 

@@ -82,8 +82,9 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	biome = Donnees.lire("biomes")[e["biome"]]
 	nuit = e["nuit"]
 	_hasard.seed = 11
-	_creer_ambiance()
 	var carte: Dictionary = e["carte"]
+	_regler_climat(carte)
+	_creer_ambiance()
 	for z in carte["n"]:
 		var etage := Node3D.new()
 		add_child(etage)
@@ -138,6 +139,20 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	angle = 0.25
 	synchroniser()
 	_placer_camera()
+
+
+## La neige et la pluie n'atteignent que les cases à ciel ouvert.
+func _regler_climat(carte: Dictionary) -> void:
+	Decors.vider()
+	var abris := Image.create(carte["w"], carte["h"] * carte["n"], false, Image.FORMAT_R8)
+	for z: int in carte["n"]:
+		for y: int in carte["h"]:
+			for x: int in carte["w"]:
+				var couvert: bool = Carte.sol(carte, Vector3i(x, y, z)) in [5, 6]
+				for dessus in range(z + 1, carte["n"]):
+					couvert = couvert or Carte.sol(carte, Vector3i(x, y, dessus)) != 0
+				abris.set_pixel(x, y + z * carte["h"], Color(1.0 if couvert else 0.0, 0, 0))
+	Matieres.climat(combat.e["biome"], biome["meteo"], abris, Vector3(carte["w"], carte["h"], carte["n"]))
 
 
 func appliquer_qualite(niveau_q: Dictionary) -> void:

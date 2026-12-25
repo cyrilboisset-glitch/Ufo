@@ -24,13 +24,13 @@ func _init(graine_: int = 0, taille: float = 52.0) -> void:
 	env.background_color = Color(0.035, 0.06, 0.09)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.45, 0.55, 0.75)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var monde := WorldEnvironment.new()
 	monde.environment = env
 	_vue.add_child(monde)
 	# Lumière chaude de face, liseré froid par derrière.
-	for l: Array in [[Vector3(-30, 150, 0), Color(1.0, 0.90, 0.78), 0.92], [Vector3(-15, -55, 0), Color(0.4, 0.8, 1.0), 0.6]]:
+	for l: Array in [[Vector3(-32, 138, 0), Color(1.0, 0.90, 0.78), 0.85], [Vector3(-20, -28, 0), Color(0.45, 0.8, 1.0), 0.9]]:
 		var soleil := DirectionalLight3D.new()
 		soleil.rotation_degrees = l[0]
 		soleil.light_color = l[1]

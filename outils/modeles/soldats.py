@@ -154,22 +154,23 @@ class Soldat:
         m = A.repere(V(point) + V(normale) * (e / 2 - 0.004), n, haut)
         corps_ = A.transformer(boite((l, h, e), (0, 0, 0), min(0.011, e * 0.35), 3), m)
         self.o.piece(A.souple(corps_, 0.0022, 42, graine),
-                     A.objet("p", *A.transformer(boite((l, h, e), (0, 0, 0), min(0.008, e * 0.3), 1), m)), mat, poids, couche, groupe)
-        details = []
+                     A.objet("p", *A.transformer(boite((l, h, e), (0, 0, 0), min(0.010, e * 0.33), 2), m)), mat, poids, couche, groupe)
         if rabat:
             hr = h * rabat
-            details.append(A.transformer(boite((l + 0.005, hr, e + 0.007), (0, h / 2 - hr / 2 + 0.002, 0.0015), 0.007, 3), m))
-        hd = [A.souple(d, 0.0012, 60, graine + 3) for d in details]
-        for d in hd:
-            d.data.materials.append(mat)
-            self.o.pieces.append({"hd": d, "ld": None, "poids": poids, "couche": couche, "groupe": groupe})
+            forme = ((l + 0.005, hr, e + 0.007), (0, h / 2 - hr / 2 + 0.002, 0.0015))
+            self.o.piece(A.souple(A.transformer(boite(*forme, 0.007, 3), m), 0.0012, 60, graine + 3),
+                         A.objet("r", *A.transformer(boite(*forme, 0.006, 1), m)), mat, poids, couche + 1, groupe)
         if boucle:
             s = [boite((l * 0.26, h * 0.72, 0.004), (0, h * 0.10, e / 2 + 0.006), 0.0012, 2),
                  boite((l * 0.36, 0.016, 0.008), (0, -h * 0.02, e / 2 + 0.008), 0.0025, 2)]
             for k, f in enumerate(s):
                 q = A.objet("s", *A.transformer(f, m))
-                q.data.materials.append(mat_sangle if k == 0 else MAT["polymere"])
-                self.o.pieces.append({"hd": q, "ld": None, "poids": poids, "couche": couche, "groupe": groupe})
+                if k == 1:  # la boucle dépasse
+                    petite = A.objet("sl", *A.transformer(boite((l * 0.36, 0.016, 0.008), (0, -h * 0.02, e / 2 + 0.008), 0.002, 1), m))
+                    self.o.piece(q, petite, MAT["polymere"], poids, couche + 2, groupe)
+                    continue
+                q.data.materials.append(mat_sangle)
+                self.o.pieces.append({"hd": q, "ld": None, "poids": poids, "couche": couche + 1, "groupe": groupe})
 
     def molle(self, ab, x0, x1, ys, z, mat, couche, largeur=0.022):
         """Sangles horizontales cousues tous les 38 mm."""
@@ -193,7 +194,7 @@ class Soldat:
     # --- Bases communes ---
 
 
-    def uniforme(self, mat, ampleur=0.15, large=0.012, raideur=1.2, triangles=4200):
+    def uniforme(self, mat, ampleur=0.15, large=0.012, raideur=1.2, triangles=9500):
         cle = "%s_%s_%.3f_%.3f" % ("h" if self.homme else "f", self.nom.split("_")[1], ampleur, large)
         o = vetement(self.c, cle, self.peau, ampleur, large, raideur)
         self.ab_tenue = A.arbre(o)
@@ -212,7 +213,7 @@ class Soldat:
             g = A.copie(self.peau, "gant")
             A.couper(g, [(m - axe * 0.045, axe), (V((0.3 * s, 0, 0)), V((s, 0, 0)))])
             A.gonfler(g, 0.0032)
-            ld = A.alleger(A.copie(g), 620)
+            ld = A.alleger(A.copie(g), 1300)
             hd = A.subdiviser(g, 2)
 
             def plisser(p, n):
@@ -238,7 +239,7 @@ class Soldat:
             A.deplacer(p, aplatir)
             A.couper(p, [(V((0, haut, 0)), V((0, -1, 0)))])
             ab = A.arbre(p)
-            ld = A.alleger(A.copie(p), 420)
+            ld = A.alleger(A.copie(p), 900)
             hd = A.subdiviser(p, 1)
 
             def cuir(q, n):
@@ -367,7 +368,7 @@ MAT = {}
 def matieres():
     MAT.clear()
     MAT.update({
-        "camo": A.matiere("camo", OLIVE, 0.92, grain=0.25, camo=[(KAKI, 0.54), (BRUN, 0.57), (NUIT, 0.64)], camo_echelle=11, salete=0.55, terre=0.5, eclaircir=0.18),
+        "camo": A.matiere("camo", OLIVE, 0.92, grain=0.25, camo=[(KAKI, 0.54), (BRUN, 0.57), (NUIT, 0.64)], camo_echelle=15, salete=0.55, terre=0.5, eclaircir=0.18),
         "cordura": A.matiere("cordura", SANGLE, 0.88, salete=0.6, terre=0.2, eclaircir=0.30, variation=0.16),
         "sangle": A.matiere("sangle", A.fois(SANGLE, 0.72), 0.85, salete=0.5, eclaircir=0.25),
         "sangle_noire": A.matiere("sangle_noire", A.fois(NOIR, 0.9), 0.85, salete=0.4, eclaircir=0.2),
@@ -474,7 +475,7 @@ def casque_treillis(s):
         o = A.objet("coque", *A.dome(r, (0, cy, zc), bord, seg, rangs, coupe))
         A.mod(o, "SOLIDIFY", thickness=ep, offset=-1.0)
         return A.appliquer(o)
-    s.o.piece(A.remailler(coque(96, 40, 0.010), 0.002, 3), A.alleger(coque(28, 9, 0.010), 520), MAT["casque"], "tete", 1, G)
+    s.o.piece(A.remailler(coque(96, 40, 0.010), 0.002, 3), A.alleger(coque(44, 15, 0.010), 1100), MAT["casque"], "tete", 1, G)
     ab = A.arbre(s.o.pieces[-1]["hd"])
     # Rebord, rails, platine de vision nocturne.
     rim = []
@@ -531,14 +532,14 @@ def sac(s, mat, mat_sangle, petit=False):
     z = max(p[2] for p in s.c.v[:13380] if abs(p[1] - (ye - 0.15)) < 0.03 and abs(p[0]) < 0.1) + 0.055
     for k, (t, c_, b) in enumerate((((0.27, 0.34, 0.13), (0, ye - 0.14, z + 0.06), 0.045), ((0.20, 0.17, 0.06), (0, ye - 0.21, z + 0.145), 0.024),
                                     ((0.075, 0.19, 0.085), (0.155, ye - 0.19, z + 0.055), 0.028), ((0.075, 0.19, 0.085), (-0.155, ye - 0.19, z + 0.055), 0.028))):
-        s.o.piece(A.souple(boite(t, c_, b, 4), 0.006, 16, k * 3.0, 2), A.objet("sl", *boite(t, c_, b * 0.8, 1)), mat, "poitrine", 3 if k == 0 else 4, G)
+        s.o.piece(A.souple(boite(t, c_, b, 4), 0.006, 16, k * 3.0, 2), A.objet("sl", *boite(t, c_, b * 0.9, 2)), mat, "poitrine", 3 if k == 0 else 4, G)
     ab = A.arbre(s.o.pieces[-4]["hd"])
     for x in (-0.075, 0.075):
         pts = [(x, ye + 0.05, z + 0.02), (x, ye + 0.045, z + 0.13), (x, ye - 0.08, z + 0.2), (x, ye - 0.3, z + 0.2)]
         s.detail(A.ruban(ab, pts, 0.024, 0.003, 0.015, 0.001), mat_sangle, 3, G)
         s.detail(boite((0.032, 0.022, 0.012), (x, ye - 0.06, z + 0.132), 0.003, 2), MAT["polymere"], 3, G)
     r = cylindre(0.052, 0.052, 0.29, (0, ye + 0.075, z + 0.055), 36, rot=(0, 0, math.pi / 2), biseau=0.014)
-    s.o.piece(A.souple(r, 0.004, 24, 5.0, 2), A.objet("rl", *cylindre(0.052, 0.052, 0.29, (0, ye + 0.075, z + 0.055), 10, rot=(0, 0, math.pi / 2), biseau=0.01)), MAT["gris_tissu"],
+    s.o.piece(A.souple(r, 0.004, 24, 5.0, 2), A.objet("rl", *cylindre(0.052, 0.052, 0.29, (0, ye + 0.075, z + 0.055), 18, rot=(0, 0, math.pi / 2), biseau=0.01)), MAT["gris_tissu"],
               "poitrine", 4, G)
     for x in (-0.09, 0.09):
         s.dur(tore(0.055, 0.005, (x, ye + 0.075, z + 0.055), 28, 6, rot=(0, 0, math.pi / 2)), tore(0.055, 0.005, (x, ye + 0.075, z + 0.055), 10, 4, rot=(0, 0, math.pi / 2)), mat_sangle, 4, "poitrine", G)
@@ -578,7 +579,7 @@ def az_lat(d):
     return math.degrees(math.atan2(d.x, -d.z)), math.degrees(math.asin(max(-1.0, min(1.0, d.y))))
 
 
-def morceau(s, r, centre, garder, ep, mat, couche, deforme=None, triangles=300, lisse_=True, groupe="casque", arrondi=0.002):
+def morceau(s, r, centre, garder, ep, mat, couche, deforme=None, triangles=560, lisse_=True, groupe="casque", arrondi=0.002):
     hd = coque_casque(r, centre, garder, ep, deforme, True)
     if arrondi:
         hd = A.remailler(hd, arrondi, 9)
@@ -595,7 +596,7 @@ def armure(homme, egide=False):
     T = MAT["combi"] if egide else MAT["gris_tissu"]
     e = 0.013 if egide else 0.007  # épaisseur des plaques
     d0 = 0.020 if egide else 0.015  # écart au corps
-    s.uniforme(T, 0.045, 0.007, 2.5, 3400)
+    s.uniforme(T, 0.045, 0.007, 2.5, 7000)
     s.gants(MAT["gant_noir"])
     s.bottes(MAT["cuir_noir"], 0.225)
     # Ceinture abdominale souple.
@@ -642,7 +643,7 @@ def armure(homme, egide=False):
             def garder(q, k=k):
                 return q.y > -0.12 and (q.x * sx * (1 if True else 0)) > -0.75
             hd = A.remailler(coque_casque(r, (0, 0, 0), garder, e, None, True), 0.0022, 4)
-            ld = A.alleger(coque_casque(r, (0, 0, 0), garder, e, None, False), 170)
+            ld = A.alleger(coque_casque(r, (0, 0, 0), garder, e, None, False), 300)
             for o in (hd, ld):
                 for v_ in o.data.vertices:
                     v_.co = A.B(m @ A.J(v_.co))
@@ -810,8 +811,8 @@ def civil(homme):
     veste = vetement(s.c, cle + "_civil_haut", s.peau, 0.26, 0.026, 2.4, ceinture=False)
     s.ab_tenue = A.arbre(pantalon)
     for o, plans, mat, n, couche, groupe in (
-            (pantalon, [(V((0, yt + 0.02, 0)), V((0, -1, 0))), (V((0, 0.095, 0)), V((0, 1, 0)))], MAT["jean"], 1700, 0, "bas"),
-            (veste, [(V((0, yt - 0.10, 0)), V((0, 1, 0)))], MAT["veste"], 2600, 1, "haut")):
+            (pantalon, [(V((0, yt + 0.02, 0)), V((0, -1, 0))), (V((0, 0.095, 0)), V((0, 1, 0)))], MAT["jean"], 4200, 0, "bas"),
+            (veste, [(V((0, yt - 0.10, 0)), V((0, 1, 0)))], MAT["veste"], 6000, 1, "haut")):
         hd = A.subdiviser(A.copie(o, "hd"), 1)
         ld = A.alleger(A.copie(o, "ld"), n)
         for q in (hd, ld):
@@ -866,248 +867,11 @@ def civil(homme):
         axe = (m - a).normalized()
         g = A.copie(s.peau, "main")
         A.couper(g, [(m - axe * 0.05, axe), (V((0.3 * sx, 0, 0)), V((sx, 0, 0)))])
-        s.o.piece(A.subdiviser(A.copie(g), 1), A.alleger(g, 620), MAT["peau_main"], "corps", 1, "peau")
+        s.o.piece(A.subdiviser(A.copie(g), 1), A.alleger(g, 1600), MAT["peau_main"], "corps", 1, "peau")
         for q in s.o.pieces[-1:]:
             q["groupe"] = "peau"
     s.bottes(MAT["basket"], 0.115)
     return s
-
-
-# --- Têtes -------------------------------------------------------------------------------------------------
-
-VISAGES = {
-    "h1": (True, {"head/head-square": 0.5, "chin/chin-width-incr": 0.4, "nose/nose-hump-incr": 0.35}, 0.25, {"caucasian": 1.0}),
-    "h2": (True, {"head/head-oval": 0.7, "nose/nose-width3-incr": 0.3, "mouth/mouth-lowerlip-volume-incr": 0.3}, 0.10, {"african": 1.0}),
-    "h3": (True, {"head/head-rectangular": 0.6, "chin/chin-prominent-incr": 0.3}, 0.55, {"asian": 0.6, "caucasian": 0.4}),
-    "f1": (False, {"head/head-oval": 0.5, "chin/chin-width-decr": 0.3}, 0.08, {"caucasian": 1.0}),
-    "f2": (False, {"head/head-diamond": 0.4, "cheek/l-cheek-bones-incr": 0.5, "cheek/r-cheek-bones-incr": 0.5}, 0.10, {"african": 1.0}),
-    "f3": (False, {"head/head-round": 0.4, "nose/nose-scale-depth-decr": 0.3}, 0.35, {"asian": 1.0}),
-}
-
-
-def tete(nom):
-    homme, details, vieux, origines = VISAGES[nom]
-    s = Soldat("tete_" + nom, homme, muscle=0.78 if homme else 0.68, poids=0.5 if homme else 0.48, taille=1.80 if homme else 1.71)
-    matieres()
-    base = s.c
-    autre = C.Corps(homme=1.0 if homme else 0.0, muscle=0.7, poids=0.5, taille=1.80 if homme else 1.71, vieux=vieux, origines=origines, details=details)
-    # Même cou, même squelette : seule la tête change.
-    w = base.w[:, C.NOMS_OS.index("tete")].copy()
-    noms = base.groupes
-    for f, g in zip(base.faces, noms):
-        if g.startswith("helper"):
-            w[f] = 1.0 if ("eye" in g or "lash" in g) else w[f]
-    dec = base.j["tete"] - autre.j["tete"]
-    t = w * w * (3 - 2 * w)
-    base.v = base.v + (autre.v + dec - base.v) * t[:, None]
-    v, f, _, _ = base.partie(["body"])
-    A.supprimer(s.peau)
-    s.peau = A.objet("peau", v, f)
-    s.ab_peau = A.arbre(s.peau)
-    haut, (lx, zd, zf), oreille = s.tete_repere()
-    # Repères du visage.
-    yeux = []
-    for g in ("helper-r-eye", "helper-l-eye"):
-        ve, _, _, _ = base.partie([g])
-        yeux.append(((ve.max(axis=0) + ve.min(axis=0)) / 2, (ve[:, 0].max() - ve[:, 0].min()) / 2))
-    s.yeux = yeux
-    oy = float(yeux[0][0][1])
-    ox = abs(float(yeux[0][0][0]))
-    col = s.j["cou"].y - 0.035
-    tete_ = A.copie(s.peau, "tete")
-    A.couper(tete_, [(V((0, col, 0)), V((0, 1, 0))), (V((0.074, col + 0.03, 0)), V((-0.85, 0.53, 0))), (V((-0.074, col + 0.03, 0)), V((0.85, 0.53, 0)))])
-    ld = A.alleger(A.copie(tete_), 3000)
-    hd = A.subdiviser(tete_, 2)
-
-    def grain(p, n):
-        return p + n * (0.00022 * noise.noise(p * 520) + 0.00025 * noise.noise(p * 210) + 0.0003 * noise.noise(V((p.x * 60, p.y * 260, p.z * 60))) * vieux)
-    A.deplacer(hd, grain)
-    bouche = None
-    s.o.piece(hd, ld, matiere_peau("peau_" + nom, homme, haut, oy, ox, s.nez, vieux), "corps", 0, "peau")
-    for (centre, r), sx in zip(yeux, (1, -1)):
-        centre = V(centre)
-        f_ = lambda a, b: ellipsoide((r, r, r), centre, a, b)
-        s.o.piece(A.objet("o", *f_(48, 32)), A.objet("ol", *f_(12, 8)), matiere_oeil("oeil_%d" % sx, centre, r), "tete", 1, "yeux")
-    cheveux(s, homme, haut, lx, zd, zf, oy)
-    return s
-
-
-def matiere_peau(nom, homme, haut, oy, ox, nez, vieux):
-    """Teint neutre : le jeu le multiplie par la couleur de peau."""
-    k = A.Noeuds(nom)
-    geo = k.n("SeparateXYZ", k.n("TexCoord", sortie=3))
-    # Repère de Blender : x inchangé, y = -z du jeu (voir atelier.B), z = hauteur.
-    bx, by, bz = (geo.node.outputs[i] for i in range(3))
-    x = k.math("ABSOLUTE", bx)
-    signe = A.B((0, 0, -1)).y
-    av = k.math("MULTIPLY", by, signe)  # positif devant
-    c = (0.80, 0.78, 0.76)
-
-    def tache(cx, cy, cz, r, ry=None):
-        d = k.n("VectorMath", k.n("CombineXYZ", k.math("DIVIDE", k.math("SUBTRACT", x, cx), r), k.math("DIVIDE", k.math("SUBTRACT", bz, cy), ry or r),
-                                  k.math("DIVIDE", k.math("SUBTRACT", av, cz), r * 1.6)), operation="LENGTH", sortie=1)
-        return k.math("SUBTRACT", 1.0, k.lisse(d, 0.35, 1.0))
-    avant = -nez
-    rouge = k.math("ADD", k.math("MULTIPLY", tache(ox * 1.15, oy - 0.038, avant - 0.03, 0.036), 0.55), k.math("MULTIPLY", tache(0, oy - 0.040, avant, 0.020), 0.6), borne=True)
-    rouge = k.math("ADD", rouge, k.math("MULTIPLY", tache(0.078, oy - 0.01, avant - 0.11, 0.04), 0.6), borne=True)
-    c = k.melange(k.math("MULTIPLY", rouge, k.n("MapRange", k.bruit(60.0, 4.0), 0.3, 0.7, 0.6, 1.0)), c, (0.84, 0.58, 0.52))
-    # Lèvres.
-    levre = tache(0.0, oy - 0.073, avant - 0.012, 0.026, 0.0095)
-    c = k.melange(k.math("MULTIPLY", levre, 0.85 if not homme else 0.55), c, (0.70, 0.36, 0.33) if not homme else (0.70, 0.46, 0.42))
-    # Cernes et paupières.
-    c = k.melange(k.math("MULTIPLY", tache(ox, oy - 0.004, avant - 0.03, 0.021, 0.015), 0.30 + 0.3 * vieux), c, (0.52, 0.38, 0.38))
-    if homme:
-        barbe = k.math("MULTIPLY", tache(0.0, oy - 0.095, avant - 0.035, 0.072, 0.050), k.math("SUBTRACT", 1.0, k.math("MULTIPLY", levre, 1.0)))
-        poils = k.lisse(k.bruit(900.0, 2.0, 0.8), 0.45, 0.62)
-        c = k.melange(k.math("MULTIPLY", barbe, k.math("ADD", 0.22, k.math("MULTIPLY", poils, 0.42))), c, (0.17, 0.14, 0.13))
-    # Sourcils : traits fins et inclinés.
-    arc = k.math("ADD", oy + 0.0175, k.math("MULTIPLY", k.math("SUBTRACT", x, ox), 0.09))
-    arc = k.math("SUBTRACT", arc, k.math("MULTIPLY", k.math("POWER", k.math("DIVIDE", k.math("SUBTRACT", x, ox * 1.05), 0.022), 2.0), 0.0032))
-    dy = k.math("ABSOLUTE", k.math("SUBTRACT", bz, arc))
-    ep = 0.0048 if homme else 0.0040
-    masque = k.math("MULTIPLY", k.math("SUBTRACT", 1.0, k.lisse(dy, ep * 0.45, ep * 1.25)), k.math("MULTIPLY", k.lisse(x, ox - 0.021, ox - 0.013), k.math("SUBTRACT", 1.0, k.lisse(x, ox + 0.016, ox + 0.028))))
-    masque = k.math("MULTIPLY", masque, k.lisse(av, avant - 0.075, avant - 0.06))
-    v = k.n("Mapping", k.n("TexCoord", sortie=3), (0, 0, 0), (0, 0.9, 0.0), (1100, 200, 300))
-    masque = k.math("MULTIPLY", masque, k.math("ADD", 0.45, k.math("MULTIPLY", k.lisse(k.bruit(1.0, 2.0, 0.5, v), 0.35, 0.6), 0.55)))
-    c = k.melange(k.math("MULTIPLY", masque, 0.92), c, (0.075, 0.055, 0.045))
-    # Ligne des cils.
-    cils = k.math("SUBTRACT", tache(ox, oy, avant - 0.03, 0.0165, 0.0085), 0.0, borne=True)
-    creux = k.math("SUBTRACT", 1.0, k.n("AmbientOcclusion", Distance=0.008, samples=8, sortie=1), borne=True)
-    c = k.melange(k.math("MULTIPLY", k.math("MULTIPLY", cils, 1.6, borne=True), k.lisse(creux, 0.30, 0.65)), c, (0.05, 0.035, 0.03))
-    # Cuir chevelu : naissance des cheveux.
-    h_ = k.math("ADD", k.math("MULTIPLY", k.math("SUBTRACT", bz, oy + 0.066), 0.80), k.math("MULTIPLY", k.math("SUBTRACT", avant - 0.022, av), 0.60))
-    cote_ = k.math("MULTIPLY", k.lisse(k.math("SUBTRACT", avant - 0.088, av), 0.0, 0.012), k.lisse(k.math("SUBTRACT", bz, oy + 0.004), 0.0, 0.012))
-    nuque = k.math("MULTIPLY", k.lisse(k.math("SUBTRACT", avant - 0.135, av), 0.0, 0.015), k.lisse(k.math("SUBTRACT", bz, oy - 0.058), 0.0, 0.015))
-    ras = k.math("MAXIMUM", k.lisse(h_, -0.004, 0.012), k.math("MAXIMUM", cote_, nuque))
-    ras = k.math("MULTIPLY", ras, k.math("SUBTRACT", 1.0, k.math("MULTIPLY", k.lisse(x, 0.074, 0.078), k.lisse(k.math("SUBTRACT", oy + 0.03, bz), 0.0, 0.01))))
-    c = k.melange(k.math("MULTIPLY", ras, k.math("ADD", 0.35, k.math("MULTIPLY", k.lisse(k.bruit(800.0, 2.0, 0.8), 0.4, 0.62), 0.45))), c, (0.12, 0.09, 0.08))
-    # Marbrures, grains de beauté.
-    c = k.melange(1.0, c, k.n("CombineColor", *[k.n("MapRange", k.bruit(35.0, 5.0, 0.65), 0.3, 0.7, 0.90, 1.08)] * 3), "MULTIPLY")
-    c = k.melange(k.math("MULTIPLY", k.lisse(k.bruit(170.0, 1.0), 0.76, 0.80), 0.5), c, (0.30, 0.18, 0.14))
-    c = k.melange(k.math("MULTIPLY", k.lisse(creux, 0.2, 0.9), 0.55), c, (0.42, 0.20, 0.17))
-    large = k.n("AmbientOcclusion", Distance=0.10, samples=8, sortie=1)
-    rug = k.n("MapRange", k.bruit(90.0, 3.0), 0.3, 0.7, 0.42, 0.60)
-    rug = k.math("SUBTRACT", rug, k.math("MULTIPLY", levre, 0.12))
-    return fin_matiere(k, c, k.n("CombineColor", large, rug, 0.0), rug)
-
-
-def matiere_oeil(nom, centre, r):
-    k = A.Noeuds(nom)
-    p = k.n("VectorMath", k.n("TexCoord", sortie=3), tuple(A.B(centre)), operation="SUBTRACT")
-    d = k.n("VectorMath", k.n("VectorMath", p, operation="NORMALIZE"), tuple(A.B((0, 0, -1))), operation="DOT_PRODUCT", sortie=1)
-    a = k.math("ARCCOSINE", d)
-    c = k.melange(k.lisse(k.bruit(400.0, 3.0), 0.55, 0.7), (0.72, 0.70, 0.68), (0.66, 0.50, 0.47))
-    iris = k.melange(k.n("MapRange", k.bruit(900.0, 2.0), 0.3, 0.7, 0.0, 1.0), (0.10, 0.065, 0.035), (0.24, 0.16, 0.085))
-    c = k.melange(k.math("SUBTRACT", 1.0, k.lisse(a, 0.47, 0.51)), c, (0.03, 0.022, 0.018))
-    c = k.melange(k.math("SUBTRACT", 1.0, k.lisse(a, 0.40, 0.46)), c, iris)
-    c = k.melange(k.math("SUBTRACT", 1.0, k.lisse(a, 0.17, 0.20)), c, (0.004, 0.004, 0.005))
-    return fin_matiere(k, c, (0.9, 0.12, 0.0, 1.0), 0.12)
-
-
-def fin_matiere(k, c, orm, rug):
-    g = k.t.nodes.new("ShaderNodeGroup")
-    g.node_tree = A._mode()
-    if isinstance(orm, tuple):
-        orm = k.n("RGB") if False else k.n("CombineColor", *orm[:3])
-    p = k.n("BsdfPrincipled", c, 0.0, rug)
-    a = k.n("MixShader", k.math("GREATER_THAN", g.outputs[0], 0.5), p, k.n("Emission", c, 1.0))
-    b = k.n("MixShader", k.math("GREATER_THAN", g.outputs[0], 1.5), a, k.n("Emission", orm, 1.0))
-    k.n("OutputMaterial", b)
-    return k.m
-
-
-def matiere_cheveux():
-    k = A.Noeuds("cheveux")
-    att = k.n("Attribute", sortie=0, attribute_name="meche")
-    occ = k.n("AmbientOcclusion", Distance=0.012, samples=6, sortie=1)
-    c = k.melange(att, (0.42, 0.42, 0.42), (1.0, 1.0, 1.0))
-    c = k.melange(k.lisse(occ, 0.85, 0.35), c, (0.18, 0.18, 0.18))
-    return fin_matiere(k, c, k.n("CombineColor", occ, 0.52, 0.0), 0.5)
-
-
-def meches(o, sommet, force, bords=None, finesse=1.0):
-    """Creuse des mèches qui partent du sommet du crâne."""
-    import numpy as np_
-    teintes = []
-
-    def f(p, n):
-        d = p - sommet
-        a = math.atan2(d.x, d.z)
-        q = V((math.sin(a) * 26 * finesse, math.cos(a) * 26 * finesse, d.length * 9))
-        w = noise.noise(q) * 0.55 + noise.noise(q * 2.7) * 0.3 + noise.noise(q * 7.0) * 0.25
-        teintes.append(max(0.0, min(1.0, 0.5 + w * 0.8)))
-        i_ = len(teintes) - 1
-        return p + n * w * force * (bords[i_] if bords and i_ < len(bords) else 1.0)
-    A.deplacer(o, f)
-    a = o.data.attributes.new("meche", "FLOAT", "POINT")
-    a.data.foreach_set("value", teintes)
-    return o
-
-
-def cheveux(s, homme, haut, lx, zd, zf, oy):
-    mat = matiere_cheveux()
-    sommet = V((0, haut, (zd + zf) / 2 + 0.03))
-    centre = V((0, oy + 0.025, (zd + zf) / 2 + 0.005))
-    ab = A.arbre(s.peau)
-    # Bord de la chevelure : azimut (0 devant) -> latitude, en degrés.
-    bord = ((0, 30), (30, 29), (48, 21), (60, 8), (72, -14), (82, -16), (90, 2), (112, 0), (124, -24), (150, -40), (180, -42))
-
-    def limite(a):
-        a = abs((a + 180) % 360 - 180)
-        for (a0, l0), (a1, l1) in zip(bord[:-1], bord[1:]):
-            if a <= a1:
-                t = (a - a0) / (a1 - a0)
-                return l0 + (l1 - l0) * t * t * (3 - 2 * t)
-        return bord[-1][1]
-
-    def calotte(ep, seg, rangs, pente=4.0, marge=0.0):
-        pts, fc = [], []
-        for k in range(rangs + 1):
-            for i_ in range(seg):
-                a = 360 * i_ / seg
-                l0 = limite(a) + (2.0 * math.sin(a * 0.9) + 1.2 * math.sin(a * 0.37)) * (1 if seg > 60 else 0)
-                l = math.radians(l0 + (89.0 - l0) * k / rangs)
-                d = V((math.sin(math.radians(a)) * math.cos(l), math.sin(l), -math.cos(math.radians(a)) * math.cos(l)))
-                r_ = A.rayon(ab, centre, d)
-                p = r_[0] if r_ else centre + d * 0.1
-                p = V((max(-lx, min(lx, p.x)), p.y, p.z))
-                t = min(1.0, k / rangs * pente)
-                pts.append(p + d * (0.0006 + ep * t * (2 - t) + marge * t))
-        for k in range(rangs):
-            for i_ in range(seg):
-                b = (i_ + 1) % seg
-                fc.append((k * seg + i_, (k + 1) * seg + i_, (k + 1) * seg + b, k * seg + b))
-        fc.append(tuple(rangs * seg + i_ for i_ in range(seg)))
-        o = A.objet("calotte", pts, fc)
-        # Le maillage léger se tasserait en le lissant : le crâne passerait au travers.
-        return A.lisser(o, 3) if seg > 60 else o
-    ep = 0.008 if homme else 0.010
-    fondu = [min(1.0, 0.12 + (i_ // 300) / 110 * 3.0) for i_ in range(300 * 111)]
-    s.o.piece(meches(calotte(ep, 300, 110, 2.4), sommet, 0.0020, fondu, 2.2), calotte(ep, 48, 14, 2.4, 0.0025), mat, "tete", 2, "cheveux_courts")
-    # Cheveux longs : carré pour les femmes, coupe dense pour les hommes.
-    s.o.piece(meches(calotte(0.016, 300, 110, 2.2), sommet, 0.0040, fondu, 1.6), calotte(0.016, 44, 13, 2.2, 0.0025), mat, "tete", 3, "cheveux_longs")
-    if not homme:
-        def carre(n, m_, ep):
-            an = []
-            for k in range(m_ + 1):
-                t = k / m_
-                y = oy + 0.060 - t * 0.185
-                an.append([V((math.sin(a) * (lx - 0.002 + 0.019 * min(1.0, t * 4) ** 0.7 + 0.006 * math.sin(math.pi * t) - 0.006 * t), y + 0.012 * math.cos(a) * t,
-                              centre.z + 0.004 - math.cos(a) * ((zf - zd) / 2 - 0.003 + 0.018 * min(1.0, t * 4) ** 0.7 - 0.014 * t)))
-                           for a in [math.radians(74 + 212 * i_ / n) for i_ in range(n + 1)]])
-            pts = [p for l in an for p in l]
-            fc = [(k * (n + 1) + i_, (k + 1) * (n + 1) + i_, (k + 1) * (n + 1) + i_ + 1, k * (n + 1) + i_ + 1) for k in range(m_) for i_ in range(n)]
-            o = A.objet("carre", pts, fc)
-            A.mod(o, "SOLIDIFY", thickness=ep, offset=0.0)
-            A.appliquer(o)
-            return o
-        s.o.piece(meches(carre(260, 70, 0.010), sommet, 0.0045, None, 1.6), carre(22, 7, 0.010), mat, lambda p: poids_carre(s, p), 3, "cheveux_longs")
-
-
-def poids_carre(s, p):
-    w = np.zeros(len(C.NOMS_OS))
-    w[C.NOMS_OS.index("tete")] = 1.0
-    return w
 
 
 def exporter(s, sortie, taille=2048):
@@ -1121,8 +885,6 @@ for _s, _h in (("h", True), ("f", False)):
     TOUS["soldat_composite_" + _s] = lambda h=_h: armure(h)
     TOUS["soldat_egide_" + _s] = lambda h=_h: armure(h, True)
     TOUS["civil_" + _s] = lambda h=_h: civil(h)
-for _n in VISAGES:
-    TOUS["tete_" + _n] = lambda n=_n: tete(n)
 
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)

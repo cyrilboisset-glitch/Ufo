@@ -34,6 +34,8 @@ var _etat := ""
 
 func _ready() -> void:
 	_rng.seed = 5
+	Decors.vider()
+	Matieres.climat("base", "")
 	var monde := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -271,7 +273,8 @@ func _salle(c: Vector2i, centre: Vector3, salle: Dictionary, appareils: Array) -
 			parabole.is_hemisphere = true
 			var m := MeshInstance3D.new()
 			m.mesh = parabole
-			var blanc := Matieres.mobile("peint_blanc").duplicate() as StandardMaterial3D
+			var blanc := Matieres.standard("peint_blanc")
+			blanc.uv1_world_triplanar = false
 			blanc.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.material_override = blanc
 			m.position = Vector3(0, 1.6, -1.0)
@@ -345,9 +348,7 @@ func _creer_roche(reliees: Dictionary) -> void:
 	st.generate_normals()
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
-	var roche := Matieres.materiau("roche").duplicate() as StandardMaterial3D
-	roche.vertex_color_use_as_albedo = true
-	m.material_override = roche
+	m.material_override = Matieres.materiau("roche")
 	_salles.add_child(m)
 
 

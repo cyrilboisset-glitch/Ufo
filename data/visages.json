@@ -1,0 +1,33 @@
+{
+  "teints": {
+    "porcelaine": [0.93, 0.76, 0.67], "clair": [0.89, 0.70, 0.58], "rose": [0.90, 0.68, 0.58], "dore": [0.85, 0.66, 0.50],
+    "olive": [0.77, 0.57, 0.42], "miel": [0.71, 0.50, 0.35], "brun": [0.55, 0.37, 0.26], "ebene": [0.36, 0.23, 0.165], "nuit": [0.27, 0.17, 0.125]
+  },
+  "cheveux": {
+    "noir": [0.075, 0.062, 0.058], "brun": [0.17, 0.105, 0.07], "chatain": [0.27, 0.185, 0.125], "miel": [0.42, 0.32, 0.215],
+    "blond": [0.60, 0.50, 0.36], "roux": [0.47, 0.20, 0.09], "acajou": [0.26, 0.10, 0.065], "poivre": [0.33, 0.32, 0.31], "gris": [0.52, 0.51, 0.50], "blanc": [0.74, 0.73, 0.71]
+  },
+  "yeux": {
+    "brun": [0.26, 0.14, 0.07], "noisette": [0.38, 0.25, 0.11], "vert": [0.33, 0.38, 0.25], "gris": [0.42, 0.45, 0.47], "bleu": [0.32, 0.42, 0.52], "noir": [0.17, 0.10, 0.065]
+  },
+  "h": {
+    "h1": {"teints": ["clair", "rose"], "cheveux": ["brun", "chatain", "noir"], "yeux": ["bleu", "gris", "noisette"], "coupes": ["court", "raie", "ras"], "barbes": ["", "barbe", ""], "rase": 0.55},
+    "h2": {"teints": ["ebene", "nuit"], "cheveux": ["noir"], "yeux": ["noir", "brun"], "coupes": ["ras", "boucle", "nattes"], "barbes": ["", "bouc", ""], "rase": 0.35},
+    "h3": {"teints": ["dore", "clair"], "cheveux": ["noir"], "yeux": ["noir", "brun"], "coupes": ["raie", "court", "milong"], "barbes": ["", "", "bouc"], "rase": 0.15},
+    "h4": {"teints": ["rose", "clair"], "cheveux": ["gris", "blanc", "poivre"], "yeux": ["bleu", "gris", "vert"], "coupes": ["couronne", "arriere", "ras"], "barbes": ["", "moustache", "barbe"], "rase": 0.35},
+    "h5": {"teints": ["olive", "miel"], "cheveux": ["noir", "brun"], "yeux": ["brun", "noisette", "vert"], "coupes": ["arriere", "boucle", "court"], "barbes": ["barbe", "barbe_longue", ""], "rase": 0.75},
+    "h6": {"teints": ["porcelaine", "rose"], "cheveux": ["roux", "blond", "miel"], "yeux": ["bleu", "vert", "gris"], "coupes": ["raie", "frise", "court"], "barbes": ["", "", ""], "rase": 0.10},
+    "h7": {"teints": ["ebene", "brun"], "cheveux": ["poivre", "noir", "gris"], "yeux": ["noir", "brun"], "coupes": ["ras", "couronne"], "barbes": ["barbe", "moustache", ""], "rase": 0.45},
+    "h8": {"teints": ["dore", "miel", "olive"], "cheveux": ["noir", "brun"], "yeux": ["brun", "noir"], "coupes": ["court", "arriere", "ras"], "barbes": ["", "moustache", "bouc"], "rase": 0.40}
+  },
+  "f": {
+    "f1": {"teints": ["clair", "porcelaine"], "cheveux": ["blond", "miel", "chatain"], "yeux": ["bleu", "vert", "gris"], "coupes": ["queue", "carre", "chignon"]},
+    "f2": {"teints": ["ebene", "nuit"], "cheveux": ["noir"], "yeux": ["noir", "brun"], "coupes": ["nattes", "afro", "chignon"]},
+    "f3": {"teints": ["dore", "clair"], "cheveux": ["noir", "brun"], "yeux": ["noir", "brun"], "coupes": ["frange", "queue", "garconne"]},
+    "f4": {"teints": ["clair", "rose"], "cheveux": ["gris", "poivre", "blanc"], "yeux": ["gris", "bleu", "noisette"], "coupes": ["garconne", "chignon", "carre"]},
+    "f5": {"teints": ["olive", "miel"], "cheveux": ["noir", "brun"], "yeux": ["brun", "noisette", "vert"], "coupes": ["tresse", "long", "queue"]},
+    "f6": {"teints": ["porcelaine", "rose"], "cheveux": ["roux", "acajou", "blond"], "yeux": ["vert", "bleu", "gris"], "coupes": ["tresse", "garconne", "long"]},
+    "f7": {"teints": ["brun", "miel"], "cheveux": ["noir", "brun"], "yeux": ["brun", "noir", "noisette"], "coupes": ["afro", "ras", "tresse"]},
+    "f8": {"teints": ["dore", "olive"], "cheveux": ["noir", "poivre", "brun"], "yeux": ["brun", "noir"], "coupes": ["carre", "chignon", "frange"]}
+  }
+}

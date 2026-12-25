@@ -768,4 +768,16 @@ def exporter(chemin, corps_, noms_os, parents, objets):
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=chemin, export_format="GLB", export_yup=True, use_selection=True,
                               export_skins=True, export_animations=False, export_morph=True, export_morph_normal=True,
-                              export_materials="EXPORT", export_image_format="NONE", export_tangents=False)
+                              export_materials="EXPORT", export_image_format="NONE", export_tangents=False,
+                              export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+
+
+def exporter_simple(chemin, objets):
+    """Écrit un .glb sans squelette (cheveux : portés par l'os de la tête)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objets:
+        o.hide_render = False
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=chemin, export_format="GLB", export_yup=True, use_selection=True, export_animations=False,
+                              export_materials="EXPORT", export_image_format="NONE", export_tangents=False,
+                              export_vertex_color="ACTIVE", export_all_vertex_colors=False)

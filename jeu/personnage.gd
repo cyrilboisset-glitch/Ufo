@@ -4,13 +4,10 @@
 extends Node3D
 
 const Matieres := preload("res://jeu/matieres.gd")
+const Visages := preload("res://jeu/visages.gd")
 const ALIEN_SHADER := preload("res://jeu/alien.gdshader")
 
 const AMBRE := Color(1.0, 0.65, 0.28)
-const PEAUX := [Color(0.90, 0.70, 0.57), Color(0.80, 0.58, 0.43), Color(0.62, 0.42, 0.30), Color(0.38, 0.24, 0.16),
-	Color(0.94, 0.76, 0.63), Color(0.50, 0.32, 0.21)]
-const CHEVEUX := [Color(0.04, 0.03, 0.025), Color(0.16, 0.09, 0.045), Color(0.36, 0.22, 0.10), Color(0.62, 0.45, 0.22),
-	Color(0.30, 0.10, 0.04), Color(0.45, 0.43, 0.42)]
 ## espèce : [lueur, hauteur de l'étiquette, flotte, force de la lueur]
 const ESPECES := {
 	"sondeur": [Color(0.10, 0.95, 0.72), 2.05, true, 2.4],
@@ -33,9 +30,6 @@ const ARMES := {
 	"resonance": ["fusil", 0.73, Vector3(-0.058, 0.0, -0.26)],
 }
 const COTES := ["D", "G"]
-## Modèles de tête et teints possibles, par sexe.
-const TETES := {"h": [["tete_h1", [0, 1, 4]], ["tete_h2", [2, 3, 5]], ["tete_h3", [0, 1, 4]]],
-	"f": [["tete_f1", [0, 1, 4]], ["tete_f2", [2, 3, 5]], ["tete_f3", [0, 1, 4]]]}
 const LISERE := 0.22
 
 static var _matieres := {}
@@ -47,7 +41,6 @@ var accroupi := false
 var hauteur_tete := 2.05
 var arme := ""
 var _armure := ""
-var _longs := false
 var bouche := Node3D.new() # d'où partent les tirs
 
 var _corps := Node3D.new()
@@ -93,53 +86,76 @@ func _init() -> void:
 ## Les couleurs habillent les civils ; les soldats ont celles de leur armure.
 func creer_humain(haut: Color, bas: Color, _visiere: Color, civil: bool, armure: String,
 		graine: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = graine * 2654435761 + 11
 	if civil:
 		camp = 2
-	var sexe := "f" if graine % 2 == 1 else "h"
+	var visage := Visages.choisir(graine)
 	_armure = "civil" if civil else (armure if armure != "" else "treillis")
-	_charger(("civil_" if civil else "soldat_" + _armure + "_") + sexe)
-	var tete: Array = TETES[sexe][rng.randi() % 3]
-	_poser_tete(tete[0])
-	var peau: Color = PEAUX[tete[1][rng.randi() % 3]].lightened(0.02)
-	var brun: bool = tete[0].right(1) != "1"
-	var cheveux: Color = CHEVEUX[rng.randi() % (2 if brun else CHEVEUX.size())]
-	_longs = rng.randf() < (0.6 if sexe == "f" else 0.0)
+	_charger(("civil_" if civil else "soldat_" + _armure + "_") + visage["sexe"])
+	_poser_tete(visage)
 	for m: MeshInstance3D in _maillages():
 		for s in m.mesh.get_surface_count():
 			var nom := (m.mesh as ArrayMesh).surface_get_name(s)
-			if nom == "lumiere":
-				m.set_surface_override_material(s, _lueur(AMBRE, 2.2))
-				continue
-			var teinte := Color.WHITE
-			match String(m.get_meta("role", m.name)):
-				"peau":
-					teinte = peau
-				"cheveux_courts", "cheveux_longs":
-					teinte = cheveux.lightened(0.08)
-				"haut":
-					teinte = haut.lightened(0.15)
-				"bas":
-					teinte = bas.lightened(0.1)
-			m.set_surface_override_material(s, Matieres.atlas(nom, teinte, LISERE))
+			var matiere: Material
+			match nom:
+				"lumiere":
+					matiere = _lueur(AMBRE, 2.2)
+				"oeil":
+					matiere = Matieres.oeil(visage["yeux"])
+				"cils":
+					matiere = Matieres.cheveux("cils", (visage["cheveux"] as Color).lerp(Color(0.03, 0.02, 0.02), 0.7))
+				"meches", "ras", "boucles":
+					var c: Color = visage["cheveux"]
+					# La barbe et les sourcils tirent un peu sur le roux et le sombre.
+					matiere = Matieres.cheveux(nom, c.lerp(Color(0.16, 0.07, 0.03), 0.25) if m.name in [&"barbe", &"sourcils"] else c)
+				_:
+					if nom.begins_with("m_tete_"):
+						matiere = Matieres.peau(visage["tete"], visage["teint"], visage["cheveux"],
+								2.5 if String(visage["barbe"]).begins_with("barbe") else visage["rase"],
+								0.08 if visage["coupe"] == "couronne" else 1.0) # crâne dégarni
+					else:
+						var teinte := Color.WHITE
+						match String(m.get_meta("role", m.name)):
+							"peau": # mains des civils
+								teinte = visage["teint"]
+							"haut":
+								teinte = haut.lightened(0.15)
+							"bas":
+								teinte = bas.lightened(0.1)
+						matiere = Matieres.atlas(nom, teinte, LISERE)
+			m.set_surface_override_material(s, matiere)
 	_coiffer(civil)
 	if not civil:
 		equiper("fusil")
 	_initialiser()
 
 
-## La tête est un modèle à part, monté sur le même squelette.
-func _poser_tete(nom: String) -> void:
-	var tete: Node3D = load("res://modeles/%s.scn" % nom).instantiate()
+## La tête est un modèle à part, monté sur le même squelette ; les cheveux et la barbe suivent son os.
+func _poser_tete(visage: Dictionary) -> void:
+	var tete: Node3D = load("res://modeles/tete_%s.scn" % visage["tete"]).instantiate()
 	for m: MeshInstance3D in tete.find_children("*", "MeshInstance3D", true, false):
 		m.get_parent().remove_child(m)
 		m.owner = null
 		# Le corps a parfois déjà une pièce « peau » (mains) : Godot renommerait celle-ci.
-		m.set_meta("role", String(m.name))
+		m.set_meta("role", "visage" if m.name == &"peau" else String(m.name))
 		_sq.add_child(m)
 		m.skeleton = NodePath("..")
 	tete.free()
+	var os_ := _sq.find_bone("tete")
+	var porteur := BoneAttachment3D.new()
+	porteur.bone_name = "tete"
+	_sq.add_child(porteur)
+	for piece: Array in [["cheveux", visage["coupe"]], ["barbe", visage["barbe"]]]:
+		if piece[1] == "":
+			continue
+		var modele: Node3D = load("res://modeles/cheveux_%s_%s.scn" % [visage["tete"], piece[1]]).instantiate()
+		var m: MeshInstance3D = modele.find_children("*", "MeshInstance3D", true, false)[0]
+		m.get_parent().remove_child(m)
+		m.owner = null
+		m.name = piece[0]
+		m.set_meta("role", piece[0])
+		m.transform = _sq.get_bone_global_rest(os_).affine_inverse()
+		porteur.add_child(m)
+		modele.free()
 
 
 ## Casque ou chevelure. Sous un casque fermé, la tête n'est pas dessinée.
@@ -147,10 +163,9 @@ func _coiffer(nue: bool) -> void:
 	var ferme := not nue and _armure != "treillis"
 	_montrer("casque", not nue)
 	_montrer("lueur_casque", not nue)
-	_montrer("peau", not ferme or _armure == "civil")
-	_montrer("yeux", not ferme)
-	_montrer("cheveux_courts", nue and not _longs)
-	_montrer("cheveux_longs", nue and _longs)
+	for piece: String in ["visage", "yeux", "cils", "sourcils", "barbe"]:
+		_montrer(piece, not ferme)
+	_montrer("cheveux", nue)
 
 
 ## Tête nue : pour le personnel de la base et les portraits.

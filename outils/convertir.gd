@@ -49,9 +49,10 @@ func _convertir(chemin: String, nom: String) -> int:
 			for s in origine.get_surface_count():
 				source.add_surface(Mesh.PRIMITIVE_TRIANGLES, origine.surface_get_arrays(s), [], {},
 					origine.surface_get_material(s))
-		source = _tangentes(source)
-		# Niveaux de détail pour le décor vu de loin.
-		if not anime:
+		var cheveux := nom.begins_with("cheveux_")
+		source = _tangentes(source, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if cheveux else 0)
+		# Niveaux de détail pour ce qui est vu de loin (une bande de cheveux ne se simplifie pas).
+		if (not anime and not cheveux) or String(partie.name).begins_with("peau") and nom.begins_with("tete_"):
 			source.generate_lods(60.0, 25.0, [])
 		var maillage := source.get_mesh()
 		for s in maillage.get_surface_count():
@@ -91,11 +92,11 @@ func _sans_numero(nom: String) -> String:
 
 
 ## Calcule les tangentes des modèles cuits, comme Blender l'a fait pour le relief.
-func _tangentes(source: ImporterMesh) -> ImporterMesh:
+func _tangentes(source: ImporterMesh, options := 0) -> ImporterMesh:
 	var cuit := false
 	for s in source.get_surface_count():
 		var m := source.get_surface_material(s)
-		cuit = cuit or (m != null and m.resource_name.begins_with("m_"))
+		cuit = cuit or (m != null and (m.resource_name.begins_with("m_") or m.resource_name.get_slice(".", 0) in ["oeil", "cils", "meches", "ras", "boucles"]))
 	if not cuit:
 		return source
 	var neuf := ImporterMesh.new()
@@ -105,7 +106,7 @@ func _tangentes(source: ImporterMesh) -> ImporterMesh:
 		outil.create_from_arrays(tableaux)
 		if tableaux[Mesh.ARRAY_TEX_UV] != null:
 			outil.generate_tangents()
-		neuf.add_surface(Mesh.PRIMITIVE_TRIANGLES, outil.commit_to_arrays(), [], {}, source.get_surface_material(s))
+		neuf.add_surface(Mesh.PRIMITIVE_TRIANGLES, outil.commit_to_arrays(), [], {}, source.get_surface_material(s), "", options)
 	return neuf
 
 

@@ -3,6 +3,8 @@
 ## fond (juste après un chargement). On retire donc la scène, on laisse ces tâches finir, puis on quitte.
 extends RefCounted
 
+const Compression := preload("res://jeu/compression.gd")
+
 const ATTENTE_MAX := 20000 # ms
 
 
@@ -20,4 +22,5 @@ static func fermer(arbre: SceneTree, code: int = 0) -> void:
 	var debut := Time.get_ticks_msec()
 	while not WorkerThreadPool.is_task_completed(tache) and Time.get_ticks_msec() - debut < ATTENTE_MAX:
 		await arbre.process_frame
+	Compression.fermer()
 	arbre.quit(code)
