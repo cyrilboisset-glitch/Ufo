@@ -13,6 +13,9 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Le 2026-12-25, tout refait (« Refais les graphismes »). Comparé à la version précédente, mêmes
   scènes : ville en Moyen 6,1 M de triangles (+37 %) et 569 Mo de mémoire graphique (291 avant) ;
   forêt en Moyen 2,3 M (−13 %) ; ville sur mobile 1,0 M (−17 %) et 243 Mo (116 avant).
+- Le 2026-12-25, version 0.5 (« Améliore les visages et les cheveux des soldats ainsi que tous les
+  graphismes. Pousse au maximum de ce que tu peux faire. ») : seize têtes, cheveux et barbes en
+  mèches, tenues et Arrivants cuits en 2048, armes refaites, fiche et encyclopédie en 3D.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -49,8 +52,22 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Troisième refonte des graphismes, le 2026-12-25 (« Refais les graphismes »).
 - Personnages : corps MakeHuman (CC0, paquet `anny`) habillés, sculptés puis cuits sur un modèle
   léger par `outils/modeles/{corps,atelier,soldats,creatures}.py` → surfaces et textures `m_*`
-  (`outils/installer_textures.py`). Têtes à part, teint et cheveux colorés dans le jeu.
-  Prénoms accordés au visage (visage impair : femme).
+  (`outils/installer_textures.py`). Prénoms accordés au visage (visage impair : femme).
+- Têtes (`outils/modeles/tetes.py`, morphologies dans `visages.py`) : modèles `tete_<h|f><1-8>`,
+  un par visage. Cheveux et barbes (`outils/modeles/coiffures.py`) : bandes de mèches et couches de
+  poils ras, modèles `cheveux_<tête>_<coupe>`. Installation : `outils/installer_tetes.py`.
+  `jeu/visages.gd` choisit tête, teint, coupe, barbe et yeux d'après un numéro ; les choix permis
+  sont dans `data/visages.json`. Le contour d'une barbe (`profil_barbe`) sert aussi à l'ombre
+  peinte sur la peau : changer l'un oblige à refaire les barbes et les têtes d'hommes.
+- Shaders du jeu : `peau`, `cheveux`, `oeil`, `tenue`, `alien`, `decor` (textures projetées sur trois
+  axes), `decor_photo`, `feuillage`. `surface.gdshaderinc` ajoute saleté, neige, sable et pluie selon
+  le décor ; réglage par `Matieres.climat`.
+- `jeu/compression.gd` compresse les textures au chargement avec la carte graphique (BC7 et BC5),
+  car un jeu exporté ne peut pas utiliser le compresseur de l'éditeur. Sans effet en rendu
+  logiciel, sauf `Compression.forcer`.
+- `jeu/vitrine.gd` : personnage, Arrivant ou arme en 3D dans la fiche et l'encyclopédie.
+- Étalonnage des couleurs par décor : « ombres » et « clairs » dans `data/biomes.json`.
+- Les réverbères sont sur la couche 4, que leur propre lumière ignore, sinon leur cadre la découpe.
 - Transport `navette` : vu en coupe pendant le combat ; `albatros`, fermé, sert au hangar.
 - Gros objets : les cases voisines forment une seule voiture, un fourgon ou un conteneur
   (`_gros` dans `jeu/decors.gd`).

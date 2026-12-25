@@ -294,11 +294,60 @@ def ruban(ab, points, largeur, epaisseur, pas=0.02, ecart=0.002, normale=None):
     for i in range(len(colles) - 1):
         a, b = i * 4, i * 4 + 4
         for k in range(4):
-            f.append((a + k, a + (k + 1) % 4, b + (k + 1) % 4, b + k))
-    f.append((3, 2, 1, 0))
+            f.append((b + k, b + (k + 1) % 4, a + (k + 1) % 4, a + k))
+    f.append((0, 1, 2, 3))
     k = len(s) - 4
-    f.append((k, k + 1, k + 2, k + 3))
+    f.append((k + 3, k + 2, k + 1, k))
     return s, f
+
+
+def sangle(base, dessus, points, largeur, epaisseur, pas=0.012, ecart=0.004, marge=0.075, garder=3):
+    """Sangle large : elle suit le corps lissé `base` et passe au-dessus des plis de `dessus`.
+    Renvoie (haute définition, légère) ; la légère garde un anneau sur `garder`."""
+    pts = [Vector(p) for p in points]
+    fins = []
+    for a, b in zip(pts[:-1], pts[1:]):
+        n = max(1, int((b - a).length / pas))
+        fins += [a.lerp(b, k / n) for k in range(n)]
+    fins.append(pts[-1])
+
+    def adoucir(l, passes):
+        for _ in range(passes):
+            l = [l[0]] + [(l[i - 1] + l[i] * 2 + l[i + 1]) / 4 for i in range(1, len(l) - 1)] + [l[-1]]
+        return l
+    colles = [proche(base, p) for p in adoucir(fins, 6)]
+    q = adoucir([c[0] for c in colles], 4)
+    n = [v.normalized() for v in adoucir([c[1] for c in colles], 10)]
+    m = len(q)
+    d = [(q[min(i + 1, m - 1)] - q[max(i - 1, 0)]).normalized().cross(n[i]).normalized() for i in range(m)]
+    d = [v.normalized() for v in adoucir(d, 6)]
+    haut = []
+    for i in range(m):
+        h = 0.0
+        for e in (-0.48, -0.24, 0.0, 0.24, 0.48):
+            o = q[i] + d[i] * largeur * e
+            r = rayon(dessus, o + n[i] * 0.12, -n[i])
+            if r is not None and 0 < (r[0] - o).dot(n[i]) < marge:
+                h = max(h, (r[0] - o).dot(n[i]))
+        haut.append(h)
+    haut = adoucir([max(haut[max(0, i - 2):i + 3]) for i in range(m)], 6)
+    c = [q[i] + n[i] * (haut[i] + ecart) for i in range(m)]
+
+    def forme(rangs):
+        s, f = [], []
+        for i in rangs:
+            for e, k in ((-0.5, 0.0), (0.5, 0.0), (0.5, 0.75), (0.42, 1.0), (-0.42, 1.0), (-0.5, 0.75)):
+                s.append(c[i] + d[i] * largeur * e + n[i] * epaisseur * k)
+        for i in range(len(rangs) - 1):
+            a, b = i * 6, i * 6 + 6
+            for k in range(6):
+                f.append((b + k, b + (k + 1) % 6, a + (k + 1) % 6, a + k))
+        f.append(tuple(range(6)))
+        k = len(s) - 6
+        f.append(tuple(range(k + 5, k - 1, -1)))
+        return s, f
+    legers = list(range(0, m - 1, garder)) + [m - 1]
+    return forme(range(m)), forme(legers)
 
 
 def dome(rayons, centre, bas, segments=56, rangs=22, deforme=None):

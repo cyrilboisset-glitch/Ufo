@@ -23,7 +23,7 @@ from PIL import Image
 
 import atelier as A
 import corps as C
-from coiffures import Crane
+from coiffures import Crane, profil_barbe
 from visages import VISAGES, cibles
 
 V = Vector
@@ -164,7 +164,7 @@ class Tete:
         # Le fond de la bouche ne se voit jamais ; les épaules appartiennent au corps habillé.
         def epaule(q):
             m_ = v[q].mean(axis=0)
-            return -0.85 * (abs(m_[0]) - 0.070) + 0.53 * (m_[1] - col - 0.03) < 0
+            return -0.85 * (abs(m_[0]) - (0.070 if self.homme else 0.056)) + 0.53 * (m_[1] - col - 0.03) < 0
         garde = [k for k, (q, t) in enumerate(zip(faces, uv)) if not epaule(q) and not (0.74 < np.mean([p[0] for p in t]) < 0.94 and np.mean([p[1] for p in t]) < 0.135)
                  or v[q][:, 2].mean() < v[:, 2].min() + 0.045]
         faces, uv = [faces[k] for k in garde], [uv[k] for k in garde]
@@ -208,6 +208,7 @@ class Tete:
         self.mx = np.abs(levres[:, 0]).max()
         coin = levres[np.abs(levres[:, 0]) > self.mx - 0.004]
         self.my = coin[:, 1].mean()
+        self.mz = float(coin[:, 2].mean())
         self.lh, self.lb = levres[:, 1].max(), levres[:, 1].min()
         face = v[(np.abs(v[:, 0]) < 0.012) & (v[:, 1] > self.my + 0.01) & (v[:, 1] < self.ey)]
         bout = face[face[:, 2].argmin()]
@@ -354,9 +355,8 @@ class Tete:
         teinter(paupiere * 0.55, 0.88, 0.74, 0.70)
         teinter(bosse(np.hypot(ax - ex + 0.0165, y - ey + 0.002), 0.0045) * devant * 0.7, 0.95, 0.66, 0.62)
         # Barbe naissante : ombre bleutée.
-        ligne = my - 0.003 + lisse(ax, mx + 0.004, 0.068) * (ey - 0.014 - my)
-        joue = lisse(ligne - y + 0.003 * g1, -0.002, 0.007) * lisse(self.oz - 0.004 - z, 0, 0.008) * lisse(y - (self.menton - 0.040), 0, 0.02)
-        moustache = lisse(mx + 0.007 - ax, 0, 0.005) * lisse(y - my + 0.002, 0, 0.003) * lisse(ny - 0.0095 - y + 0.12 * ax, 0, 0.004)
+        joue = profil_barbe(P, self, 0.004 * g1 + 0.004)
+        moustache = lisse(mx + 0.007 - ax, 0, 0.005) * lisse(y - my + 0.002, 0, 0.003) * lisse(ny - 0.0095 - y + 0.12 * ax, 0, 0.004) * (z < self.mz + 0.03)
         barbe = np.maximum(joue, moustache) * (1 - levres) * (1 - 0.55 * bosse(np.hypot((ax - mx * 0.55) / 0.007, (y - self.lb + 0.004) / 0.004), 1)) * visage
         if homme:
             teinter(barbe * 0.55, 0.86, 0.88, 0.95)

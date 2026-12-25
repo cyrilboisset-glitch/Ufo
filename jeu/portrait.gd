@@ -8,6 +8,7 @@ var graine := -1
 var _vue := SubViewport.new()
 var _modele: Node3D
 var _objectif := Camera3D.new()
+var _a_refaire := 0
 
 
 func _init(graine_: int = 0, taille: float = 52.0) -> void:
@@ -64,3 +65,15 @@ func changer(graine_: int) -> void:
 	p.au_repos()
 	p.process_mode = Node.PROCESS_MODE_DISABLED
 	_vue.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_a_refaire = 6
+	set_process(true)
+
+
+## Une image unique peut tomber avant que la tête soit prête (vu une fois, machine saturée) :
+## on redessine deux fois de plus, puis on s'arrête.
+func _process(_delta: float) -> void:
+	_a_refaire -= 1
+	if _a_refaire % 3 == 0:
+		_vue.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if _a_refaire <= 0:
+		set_process(false)

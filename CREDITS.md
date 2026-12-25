@@ -9,7 +9,7 @@
 | Lumières des villes (`textures/globe_masques.img`) | dessinées d'après la liste des villes de GeoNames (geonames.org), tirée du paquet Python `geonamescache` 3.0.2 | données CC BY 4.0, paquet MIT |
 | Nuages, icônes, repères du globe | dessinés par `outils/terre.py`, `jeu/icones.gd` et `jeu/globe.gd` | œuvre du projet |
 | Polices Barlow et Barlow Condensed (`polices/barlow_*.police`) | © 2017 The Barlow Project Authors, github.com/jpt/barlow | SIL OFL 1.1, voir `polices/LICENCE_Barlow.txt` |
-| Caisses, barils, rochers, fougères, souches, barrières, réverbères, objets de rue | Poly Haven, allégés par `outils/modeles/photo.py` (détail ci-dessous) | CC0 |
+| Caisses, barils, rochers, fougères, souches, barrières, réverbères, objets de rue, tonneaux, meubles | Poly Haven, allégés par `outils/modeles/photo.py` (détail ci-dessous) | CC0 |
 | Textures photographiées et ciels (liste ci-dessous) | Poly Haven, préparés par `outils/banques.py` | CC0 |
 | Autres textures (`textures/`) | calculées par `outils/matieres.py` | œuvre du projet |
 | Shaders, portraits | générés par le code de ce dépôt | œuvre du projet |
@@ -61,6 +61,14 @@ deux barils sont repeints, les modèles sont allégés.
 | fern_02 | Rob Tuytel, Rico Cilliers | fougères |
 | tree_stump_01, dead_tree_trunk | Rob Tuytel | souches, troncs |
 | concrete_road_barrier | Amal Kumar | barrières |
+| wine_barrel_01 | James Ray Cock | tonneaux |
+| cement_bag | PierreB3D | sacs de ciment |
+| metal_tool_chest | Yann Kervran, John Hutcheson | coffre à outils |
+| metal_trash_can | GurJas Studios | poubelles |
+| painted_wooden_cabinet | Kirill Sannikov | commodes |
+| WoodenChair_01 | Jake Mobley | chaises |
+| wooden_bookshelf_worn | Ulan Cabanilla | bibliothèques |
+| WoodenTable_03 | Gabriel Radić | tables |
 | winter_evening | Sergej Majboroda | ciel du village |
 | misty_pines, goegap, kloppenheim_07, rogland_clear_night | Greg Zaal | ciels : forêt, désert, zone industrielle, Fosse |
 | cobblestone_street_night | Greg Zaal, Jenelle van Heerden | ciel de la ville |

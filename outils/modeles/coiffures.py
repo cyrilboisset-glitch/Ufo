@@ -654,14 +654,24 @@ def coupe_afro(ch, l=0.040):
 
 # --- Barbes ---------------------------------------------------------------------------------------------------
 
+def profil_barbe(P, t, bord=0.0):
+    """Joues d'une barbe (0 à 1) : la ligne monte de la bouche vers l'oreille, puis une patte étroite rejoint les tempes."""
+    y, z = P[..., 1], P[..., 2]
+    u = (z - t.mz) / (t.oz - t.mz)  # 0 au coin des lèvres, 1 devant l'oreille
+    ligne = t.my - 0.004 + 0.80 * (t.ny - t.my) * lisse(u, 0.02, 0.58) + (t.ey + 0.022 - t.ny + 0.20 * (t.ny - t.my)) * lisse(u, 0.50, 0.82)
+    joue = lisse(ligne + bord - y, -0.004, 0.013) * lisse(t.oz + 0.003 - z, 0, 0.007) * lisse(y - (t.menton - 0.030), 0, 0.024)
+    # Sous la mâchoire, la barbe s'arrête avant le cou ; la patte est plus clairsemée que le menton.
+    joue = joue * (1 - lisse(z - t.oz + 0.012, 0, 0.012) * lisse(t.my + 0.004 - y, 0, 0.022))
+    return joue * (1 - 0.36 * lisse(y, t.ny - 0.004, t.ey + 0.010))
+
+
 def zone_barbe(t, genre):
     """Densité de la barbe sur les sommets de la peau."""
     def f(P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-        ligne = t.my - 0.004 + lisse(x, t.mx + 0.004, 0.068) * (t.ey - 0.010 - t.my)
-        joue = lisse(ligne - y, -0.004, 0.012) * lisse(t.oz + 0.002 - z, 0, 0.010) * lisse(y - (t.menton - 0.028), 0, 0.022)
+        joue = profil_barbe(P, t)
         bouche = np.exp(-(np.hypot(x / (t.mx * 0.92), (y - (t.lh + t.lb) / 2) / ((t.lh - t.lb) / 2 + 0.0005))) ** 6)
-        moustache = lisse(t.mx + 0.013 - x, 0, 0.006) * lisse(y - t.my + 0.006, 0, 0.004) * lisse(t.ny - 0.0055 - y - 0.10 * x, 0, 0.005)
+        moustache = lisse(t.mx + 0.013 - x, 0, 0.006) * lisse(y - t.my + 0.006, 0, 0.004) * lisse(t.ny - 0.0055 - y - 0.10 * x, 0, 0.005) * (z < t.mz + 0.03)
         if genre == "moustache":
             return moustache * (1 - bouche)
         if genre == "bouc":
@@ -678,9 +688,9 @@ def barbe(ch, genre, l=0.006):
     d = f(t.v)
     aires, faces = [], []
     for k, q in enumerate(t.faces):
-        if t.uv0_face[k][0] > 0.63 and t.uv0_face[k][1] > 0.13 and np.mean(d[list(q)]) > 0.35:
+        if t.uv0_face[k][0] > 0.63 and t.uv0_face[k][1] > 0.13 and np.mean(d[list(q)]) > 0.22:
             a, b, c = (V(t.v[i]) for i in q[:3])
-            aires.append((b - a).cross(c - a).length)
+            aires.append((b - a).cross(c - a).length * float(np.mean(d[list(q)])) ** 1.5)
             faces.append(q)
     aires = np.array(aires) / np.sum(aires)
     n = {"moustache": 420, "bouc": 640}.get(genre, 1250)
@@ -690,8 +700,8 @@ def barbe(ch, genre, l=0.006):
         p = V(sum(t.v[i] * a for i, a in zip(q, w)))
         no = V(sum(t.n[i] * a for i, a in zip(q, w))).normalized()
         haut = p.y > t.my and abs(p.x) < t.mx + 0.012
-        s = V((math.copysign(0.9 if haut else 0.12, p.x) + ch.u(-0.25, 0.25), -1.0, -0.15 + ch.u(-0.2, 0.2)))
-        l_ = l * ch.u(1.0, 1.9) * (0.9 if haut else 1.0 + 0.9 * lisse(np.float64(t.my - p.y), 0.0, 0.05))
+        s = V((math.copysign(1.5 if haut else 0.12, p.x) + ch.u(-0.25, 0.25), -0.8 if haut else -1.0, -0.15 + ch.u(-0.2, 0.2)))
+        l_ = l * ch.u(1.0, 1.9) * (0.62 if haut else 1.0 + 0.9 * lisse(np.float64(t.my - p.y), 0.0, 0.05))
         pts, nor = ch.guide(p, no, s, lambda q_, n_, t_, s=s: tangent(s, n_), l_, 3, 0.35, 0.15, 0.0015, 0.7)
         ch.bande(pts, nor, ch.u(0.0024, 0.0044), "fine" if ch.u(0, 1) < 0.5 else "moyenne", ombre=(0.45, 1.0), roulis=ch.u(-0.4, 0.4), brillance=0.5, v0=ch.u(0.4, 0.6))
 
