@@ -3,11 +3,16 @@
 | Élément | Origine | Licence |
 |---|---|---|
 | Godot Engine 4.8 (non inclus dans le dépôt) | godotengine.org | MIT |
-| Modèles 3D (`modeles/`) : personnages, Arrivants, armes, appareils, la plupart des décors | construits par les scripts `outils/modeles/` | œuvre du projet |
-| Caisses, barils, rochers, fougères, souches, troncs, barrières | Poly Haven, allégés par `outils/modeles/photo.py` (détail ci-dessous) | CC0 |
+| Modèles 3D (`modeles/`) : tenues, armures, Arrivants, armes, appareils, véhicules, la plupart des décors | construits par les scripts `outils/modeles/` | œuvre du projet |
+| Corps et visages humains (base des soldats, des civils et de la carrure des Arrivants) | maillage et morphologies MakeHuman / MPFB2, tirés du paquet Python `anny` 0.6.2 (dossier `data/mpfb2`) | CC0 1.0 |
+| Image de la Terre (`textures/globe.img`) | « Blue Marble », tirée du paquet Python `basemap-data` 2.0.0, © 2011 Jeffrey Whitaker ; retouchée par `outils/terre.py` | MIT |
+| Lumières des villes (`textures/globe_masques.img`) | dessinées d'après la liste des villes de GeoNames (geonames.org), tirée du paquet Python `geonamescache` 3.0.2 | données CC BY 4.0, paquet MIT |
+| Nuages, icônes, repères du globe | dessinés par `outils/terre.py`, `jeu/icones.gd` et `jeu/globe.gd` | œuvre du projet |
+| Polices Barlow et Barlow Condensed (`polices/barlow_*.police`) | © 2017 The Barlow Project Authors, github.com/jpt/barlow | SIL OFL 1.1, voir `polices/LICENCE_Barlow.txt` |
+| Caisses, barils, rochers, fougères, souches, barrières, réverbères, objets de rue | Poly Haven, allégés par `outils/modeles/photo.py` (détail ci-dessous) | CC0 |
 | Textures photographiées et ciels (liste ci-dessous) | Poly Haven, préparés par `outils/banques.py` | CC0 |
 | Autres textures (`textures/`) | calculées par `outils/matieres.py` | œuvre du projet |
-| Shaders, carte du globe, portraits | générés par le code de ce dépôt | œuvre du projet |
+| Shaders, portraits | générés par le code de ce dépôt | œuvre du projet |
 | Blender 5.3 (module `bpy`), Pillow, NumPy | outils de fabrication seulement, non distribués | GPL, MIT-CMU, BSD |
 | Bruitages, ambiances et musiques | synthétisés par `jeu/audio.gd` | œuvre du projet |
 | Textes, noms, cartes, règles | écrits pour ce projet | œuvre du projet |
@@ -40,7 +45,16 @@ deux barils sont repeints, les modèles sont allégés.
 | Barrel_02 | Jorge Camacho | barils |
 | barrel_03 | Serhii Khromov | barils |
 | rock_moss_set_02 | Kless Gyzen | rochers, cailloux |
-| boulder_01 | Rico Cilliers | gros rochers |
+| street_lamp_01 | Josh Dean | réverbères |
+| old_military_crate | Jack Mavar | caisses militaires |
+| metal_jerrycan | Sean Buckley | jerricans |
+| cardboard_box_01 | Rahul Chaudhary | cartons |
+| portable_generator, utility_box_01 | James Ray Cock | groupe électrogène, coffret |
+| old_tyre | MP | pneus |
+| trashbag | Benny Weimer | sacs poubelle |
+| water_manhole_cover | Raunox | plaques d'égout |
+| fire_hydrant | Gonçalo Felício | bornes d'incendie |
+| fir_sapling, island_tree_02 | Rob Tuytel, Rico Cilliers | rameaux de sapin et feuilles (photographiés en 2D) |
 | namaqualand_boulder_02 | Greg Zaal, Rico Cilliers | rochers du désert |
 | namaqualand_boulder_04 | Jenelle van Heerden | gros rochers du désert |
 | fern_02 | Rob Tuytel, Rico Cilliers | fougères |

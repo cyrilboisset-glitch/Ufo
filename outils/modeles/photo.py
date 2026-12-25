@@ -17,10 +17,13 @@ from mathutils import Matrix, Vector
 # matière : ressource (voir outils/banques.py)
 RESSOURCES = {
     "caisse": "wooden_crate_02", "baril_a": "Barrel_02", "baril_b": "barrel_03",
-    "roc": "rock_moss_set_02", "roc_bloc": "boulder_01",
+    "roc": "rock_moss_set_02",
     "roc_sable": "namaqualand_boulder_02", "roc_sable_bloc": "namaqualand_boulder_04",
     "fougere": "fern_02",
     "souche": "tree_stump_01", "tronc": "dead_tree_trunk", "barriere": "concrete_road_barrier",
+    "reverbere": "street_lamp_01", "sac_poubelle": "trashbag", "pneu": "old_tyre", "coffret": "utility_box_01",
+    "caisse_mili": "old_military_crate", "jerrican": "metal_jerrycan", "plaque": "water_manhole_cover",
+    "borne": "fire_hydrant", "carton": "cardboard_box_01", "groupe": "portable_generator",
 }
 
 
@@ -71,9 +74,6 @@ MODELES = {
                      p("baril_b", "barrel_03", (None, 0.84, None), (0.02, 0, 0.27), 1.0, 420)],
     "roc_1": rocher_1("roc", R[0], R[2], R[4]),
     "roc_2": rocher_2("roc", R[3], R[1], R[5]),
-    "roc_bloc": [p("roc_bloc", "boulder_01", (1.45, 2.05, 1.36), (0, -0.14, 0), 0.5, 2200),
-                 p("roc", R[1], (0.72, 0.8, 0.66), (0.46, -0.08, 0.38), 2.4, 600),
-                 p("roc", R[4], (0.56, 0.55, 0.6), (-0.52, -0.05, -0.32), 4.4, 350)],
     "roc_sable_1": rocher_1("roc_sable", *[""] * 3),
     "roc_sable_2": rocher_2("roc_sable", *[""] * 3),
     "roc_sable_bloc": bloc("roc_sable_bloc", *[""] * 3),
@@ -83,6 +83,23 @@ MODELES = {
     "souche": [p("souche", "tree_stump_01", (None, 0.62, None), (0, -0.06, 0), 0.0, 1400)],
     "tronc": [p("tronc", "dead_tree_trunk", (2.8, None, None), (0, -0.04, 0), 0.0, 1400)],
     "barriere": [p("barriere", "", (1.5, 0.82, None), tris=500)],
+    "reverbere": [p("reverbere", "street_lamp_01", (None, 3.55, None), tris=2600)],
+    "sacs": [p("sac_poubelle", "trashbag", (None, 0.52, None), (-0.18, -0.02, 0.05), 0.4, 420),
+             p("sac_poubelle", "trashbag", (None, 0.44, None), (0.22, -0.02, 0.12), 2.6, 380),
+             p("sac_poubelle", "trashbag", (None, 0.36, None), (0.05, -0.02, -0.26), 4.4, 320)],
+    "pneus": [p("pneu", "old_tyre", (None, 0.62, None), (0.05, -0.02, -0.18), 0.2, 500),
+              p("pneu", "old_tyre", (None, 0.58, None), (-0.10, -0.02, 0.16), 2.9, 500)],
+    "coffret": [p("coffret", "utility_box_01", (None, 1.12, None), tris=700)],
+    "caisses_mili": [p("caisse_mili", "old_military_crate_a", (1.15, 0.42, 0.62), (0, 0, -0.33), 0.03, 700),
+                     p("caisse_mili", "old_military_crate_a", (1.15, 0.42, 0.62), (0.02, 0, 0.33), math.pi - 0.04, 700),
+                     p("caisse_mili", "old_military_crate_b", (1.12, 0.42, 0.62), (-0.04, 0.42, -0.10), 0.12, 700),
+                     p("jerrican", "metal_jerrycan", (None, 0.46, None), (0.30, 0.42, 0.44), 0.7, 420),
+                     p("jerrican", "metal_jerrycan", (None, 0.46, None), (0.05, 0.42, 0.45), 0.4, 420)],
+    "plaque": [p("plaque", "water_manhole_cover", (0.72, 0.022, None), (0, -0.004, 0), tris=420)],
+    "borne": [p("borne", "fire_hydrant_aged", (None, 0.82, None), tris=1300)],
+    "cartons": [p("carton", "cardboard_box_01", (0.42, 0.40, 0.54), (-0.14, 0, 0.0), 0.3, 260),
+                p("carton", "cardboard_box_01", (0.36, 0.30, 0.44), (0.28, 0, 0.12), 1.2, 260)],
+    "groupe": [p("groupe", "portable_generator", (1.30, 0.98, 0.95), tris=2600)],
 }
 
 
@@ -114,8 +131,14 @@ def piece(sources, spec, matiere):
         bpy.ops.object.join()
     objet = bpy.context.view_layer.objects.active
     donnees = objet.data
+    # Verre et ampoule des réverbères : une surface lumineuse à part.
+    allumees = [i for i, m in enumerate(donnees.materials) if m and m.name.split(".")[0].endswith(("_glass", "_bulb")) and "lamp" in m.name]
+    indices = [1 if f.material_index in allumees else 0 for f in donnees.polygons]
     donnees.materials.clear()
     donnees.materials.append(matiere)
+    if allumees:
+        donnees.materials.append(bpy.data.materials.get("lampe") or bpy.data.materials.new("lampe"))
+        donnees.polygons.foreach_set("material_index", indices)
 
     # Recentrer sur la base, puis amener à l'encombrement voulu (Blender : z en haut).
     xs, ys, zs = zip(*[v.co for v in donnees.vertices])

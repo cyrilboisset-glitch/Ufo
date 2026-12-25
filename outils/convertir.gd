@@ -49,13 +49,15 @@ func _convertir(chemin: String, nom: String) -> int:
 			for s in origine.get_surface_count():
 				source.add_surface(Mesh.PRIMITIVE_TRIANGLES, origine.surface_get_arrays(s), [], {},
 					origine.surface_get_material(s))
+		source = _tangentes(source)
 		# Niveaux de détail pour le décor vu de loin.
 		if not anime:
 			source.generate_lods(60.0, 25.0, [])
 		var maillage := source.get_mesh()
 		for s in maillage.get_surface_count():
 			var m: Material = maillage.surface_get_material(s)
-			var cle: String = m.resource_name if m else ""
+			# Blender numérote les matières en double (« nom.001 »).
+			var cle: String = m.resource_name.get_slice(".", 0) if m else ""
 			if not matieres.has(cle):
 				var nouvelle := StandardMaterial3D.new()
 				nouvelle.resource_name = cle
@@ -64,7 +66,7 @@ func _convertir(chemin: String, nom: String) -> int:
 			maillage.surface_set_material(s, matieres[cle])
 			maillage.surface_set_name(s, cle)
 		var noeud := MeshInstance3D.new()
-		noeud.name = partie.name
+		noeud.name = _sans_numero(partie.name)
 		noeud.mesh = maillage
 		if anime:
 			noeud.skin = partie.get("skin")
@@ -80,6 +82,31 @@ func _convertir(chemin: String, nom: String) -> int:
 	lu.free()
 	racine.free()
 	return 0 if erreur == OK else 1
+
+
+## « peau_001 » → « peau ».
+func _sans_numero(nom: String) -> String:
+	var fin := nom.right(4)
+	return nom.left(-4) if fin.length() == 4 and fin[0] in ["_", "."] and fin.right(3).is_valid_int() else nom
+
+
+## Calcule les tangentes des modèles cuits, comme Blender l'a fait pour le relief.
+func _tangentes(source: ImporterMesh) -> ImporterMesh:
+	var cuit := false
+	for s in source.get_surface_count():
+		var m := source.get_surface_material(s)
+		cuit = cuit or (m != null and m.resource_name.begins_with("m_"))
+	if not cuit:
+		return source
+	var neuf := ImporterMesh.new()
+	for s in source.get_surface_count():
+		var outil := SurfaceTool.new()
+		var tableaux := source.get_surface_arrays(s)
+		outil.create_from_arrays(tableaux)
+		if tableaux[Mesh.ARRAY_TEX_UV] != null:
+			outil.generate_tangents()
+		neuf.add_surface(Mesh.PRIMITIVE_TRIANGLES, outil.commit_to_arrays(), [], {}, source.get_surface_material(s))
+	return neuf
 
 
 func _globale(noeud: Node3D, racine: Node) -> Transform3D:

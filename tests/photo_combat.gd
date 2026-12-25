@@ -1,12 +1,12 @@
 ## Photographie une mission dès le premier tour, sous plusieurs cadrages.
-## xvfb-run -a godot --path . -s tests/photo_combat.gd -- --type=foret --sortie=/chemin/nom [--biome=x] [--tout]
+## xvfb-run -a godot --path . -s tests/photo_combat.gd -- --type=foret --sortie=/chemin/nom [--biome=x] [--tout] [--images=5]
 extends SceneTree
 
 const Campagne := preload("res://regles/campagne.gd")
 const Combat := preload("res://regles/combat.gd")
 const Carte := preload("res://regles/carte.gd")
 
-var _args := {"type": "crash", "sortie": "", "biome": "", "tout": "", "dist": "22,11", "qualite": ""}
+var _args := {"type": "crash", "sortie": "", "biome": "", "tout": "", "dist": "22,11", "qualite": "", "images": "24"}
 
 
 func _init() -> void:
@@ -57,7 +57,7 @@ func _derouler() -> void:
 	var vue: Node3D = e.vue
 	if _args["qualite"] != "":
 		vue.appliquer_qualite(load("res://scripts/qualite.gd").charger()[_args["qualite"]])
-	for i in 30:
+	for i in int(_args["images"]) + 2:
 		await process_frame
 	if _args["tout"] != "":
 		# Décor entier et Arrivants rassemblés devant l'équipe, pour juger l'image.
@@ -82,7 +82,7 @@ func _derouler() -> void:
 	if _args.has("effets"):
 		_retirer(vue)
 		await _effets(combat, vue)
-		quit()
+		load("res://scripts/fermeture.gd").fermer(self)
 		return
 	_retirer(vue)
 	var n := 1
@@ -93,14 +93,14 @@ func _derouler() -> void:
 			vue.angle = float(valeurs[1])
 		if valeurs.size() > 2:
 			vue.inclinaison = float(valeurs[2])
-		for i in 24:
+		for i in int(_args["images"]):
 			await process_frame
 		await RenderingServer.frame_post_draw
 		if _args["sortie"] != "":
 			root.get_texture().get_image().save_png("%s_%d.png" % [_args["sortie"], n])
 		n += 1
 	print("photos prises : ", type, " ", combat.e["biome"], " nuit=", combat.e["nuit"])
-	quit()
+	load("res://scripts/fermeture.gd").fermer(self)
 
 
 ## Tirs, explosion et incendie pris sur le vif.

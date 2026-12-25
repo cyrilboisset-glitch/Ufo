@@ -43,4 +43,4 @@ func _derouler() -> void:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(_sortie + "_1.png")
-	quit()
+	load("res://scripts/fermeture.gd").fermer(self)

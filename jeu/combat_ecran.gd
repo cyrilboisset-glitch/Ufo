@@ -33,12 +33,15 @@ var _mode := "" # "", "pivot", "objet:n"
 var _cible := HORS
 var _defaut := Callable()
 
-var _haut := UI.texte("", UI.TEXTE, 0.95)
+var _tour := UI.titre("", UI.AMBRE, 1.35)
+var _lieu := UI.titre("", UI.TEXTE, 1.35)
+var _haut := UI.texte("", UI.DOUX, 0.95)
 var _messages := UI.colonne()
 var _ennemis := UI.colonne()
 var _fiche := PanelContainer.new()
-var _portrait := Portrait.new(0, 56)
-var _nom := UI.texte("", UI.AMBRE)
+var _portrait := Portrait.new(0, 84)
+var _nom := UI.titre("", UI.TEXTE, 1.3)
+var _grade := UI.texte("", UI.AMBRE, 0.85)
 var _pa := UI.barre(1, 1, UI.AMBRE)
 var _pa_texte := UI.texte("", UI.TEXTE, 0.85)
 var _pv := UI.barre(1, 1, UI.VERT)
@@ -51,6 +54,8 @@ var _confirmation_boutons := HFlowContainer.new()
 var _conseil := PanelContainer.new()
 var _conseil_texte := UI.texte("", UI.TEXTE, 0.9, true)
 var _etape := 0
+var _petit := false # écran bas : boutons plus compacts
+var _boutons_etage: Array = []
 
 
 func demarrer(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
@@ -94,8 +99,19 @@ func _creer_interface() -> void:
 	var gauche := UI.colonne(bandeau)
 	gauche.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gauche.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_contour(_haut)
-	gauche.add_child(_haut)
+	var cadre := PanelContainer.new()
+	cadre.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cadre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gauche.add_child(cadre)
+	var but := UI.colonne(cadre)
+	but.add_theme_constant_override("separation", 0)
+	var ligne_tour := UI.ligne(but)
+	ligne_tour.add_theme_constant_override("separation", 10)
+	ligne_tour.add_child(_tour)
+	ligne_tour.add_child(_lieu)
+	var ligne_but := UI.ligne(but)
+	ligne_but.add_child(UI.image("tir", UI.CYAN, 16))
+	ligne_but.add_child(_haut)
 	_messages.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gauche.add_child(_messages)
 	var droite := UI.colonne(bandeau)
@@ -103,11 +119,11 @@ func _creer_interface() -> void:
 	var outils := UI.ligne(droite)
 	outils.alignment = BoxContainer.ALIGNMENT_END
 	if combat.e["carte"]["n"] > 1:
-		UI.bouton("Étage ▼", func() -> void: _etage(-1), outils)
-		UI.bouton("Étage ▲", func() -> void: _etage(1), outils)
-	UI.bouton("⟲", func() -> void: vue.angle -= PI / 4, outils, "Tourner la vue")
-	UI.bouton("⟳", func() -> void: vue.angle += PI / 4, outils, "Tourner la vue")
-	UI.bouton("Menu", func() -> void: ouvrir_menu.call(), outils)
+		_boutons_etage = [UI.bouton("Étage", func() -> void: _etage(-1), outils, "Voir l'étage du dessous", "descendre"),
+			UI.bouton("Étage", func() -> void: _etage(1), outils, "Voir l'étage du dessus", "monter")]
+	UI.bouton("", func() -> void: vue.angle -= PI / 4, outils, "Tourner la vue", "gauche")
+	UI.bouton("", func() -> void: vue.angle += PI / 4, outils, "Tourner la vue", "droite")
+	UI.bouton("Menu", func() -> void: ouvrir_menu.call(), outils, "", "menu")
 	_ennemis.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_ennemis.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	droite.add_child(_ennemis)
@@ -139,17 +155,24 @@ func _creer_interface() -> void:
 	bas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bas.add_child(_fiche)
 	_fiche.size_flags_vertical = Control.SIZE_SHRINK_END
+	_fiche.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var f := UI.ligne(_fiche)
+	f.add_theme_constant_override("separation", 14)
 	f.add_child(_portrait)
 	_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var infos := UI.colonne(f)
+	infos.alignment = BoxContainer.ALIGNMENT_CENTER
 	infos.add_theme_constant_override("separation", 1)
+	infos.add_child(_grade)
 	infos.add_child(_nom)
-	for paire: Array in [[_pa, _pa_texte], [_pv, _pv_texte]]:
+	for paire: Array in [["action", _pa, _pa_texte, UI.AMBRE], ["vie", _pv, _pv_texte, UI.VERT]]:
 		var l := UI.ligne(infos)
-		l.add_child(paire[0])
+		l.add_child(UI.image(paire[0], paire[3], 15))
 		l.add_child(paire[1])
-	infos.add_child(_detail)
+		l.add_child(paire[2])
+	var l_arme := UI.ligne(infos)
+	l_arme.add_child(UI.image("munitions", UI.DOUX, 15))
+	l_arme.add_child(_detail)
 	_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_actions.size_flags_vertical = Control.SIZE_SHRINK_END
 	_actions.alignment = FlowContainer.ALIGNMENT_END
@@ -159,6 +182,15 @@ func _creer_interface() -> void:
 	# Sur un petit écran, les messages passent en haut pour laisser voir le terrain.
 	var placer := func() -> void:
 		var petit := interface.get_viewport_rect().size.y < 520
+		_petit = petit
+		var cote := 56.0 if petit else 84.0
+		_portrait.custom_minimum_size = Vector2(cote, cote)
+		# Le but de la mission passe à la ligne plutôt que de pousser les boutons hors de l'écran.
+		_haut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if petit else TextServer.AUTOWRAP_OFF
+		_haut.custom_minimum_size.x = 250.0 if petit else 0.0
+		for b: Button in _boutons_etage:
+			b.text = "" if petit else "Étage"
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if petit else HORIZONTAL_ALIGNMENT_LEFT
 		page.move_child(_conseil, 1 if petit else page.get_child_count() - 2)
 		page.move_child(_confirmation, 2 if petit else page.get_child_count() - 2)
 	placer.call()
@@ -197,7 +229,9 @@ func _libre() -> bool:
 
 func _maj() -> void:
 	var e: Dictionary = combat.e
-	var texte := "Tour %d · %s · %s\n%s" % [e["tour"], NOMS_TYPE[e["type"]], "nuit" if e["nuit"] else "jour", BUTS[e["type"]]]
+	_tour.text = "TOUR %d" % e["tour"]
+	_lieu.text = "%s · %s" % [NOMS_TYPE[e["type"]], "nuit" if e["nuit"] else "jour"]
+	var texte: String = BUTS[e["type"]]
 	if e["type"] == "ville":
 		var sauves := 0
 		var vivants := 0
@@ -222,9 +256,11 @@ func _maj() -> void:
 		if n > 5:
 			_ennemis.add_child(UI.texte("+ %d autres" % (e["vus"].size() - 5), UI.ROUGE, 0.85))
 			break
-		var b := UI.bouton("▲ %s %d" % [a["nom"], a["pv"]], _viser_ennemi.bind(id), _ennemis)
-		b.add_theme_color_override("font_color", UI.ROUGE)
-		b.custom_minimum_size.y = 32
+		var b := UI.bouton("%s  %d" % [a["nom"], a["pv"]], _viser_ennemi.bind(id), _ennemis, "Voir cet Arrivant", "alien")
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for couleur: String in ["font_color", "icon_normal_color"]:
+			b.add_theme_color_override(couleur, UI.ROUGE)
+		b.custom_minimum_size.y = 34
 
 	var u := _soldat()
 	_fiche.visible = not u.is_empty()
@@ -237,57 +273,79 @@ func _maj() -> void:
 	vue.selectionner(u)
 	_portrait.changer(u["visage"])
 	var fiche_grade: String = Donnees.lire("soldats")["grades"][u["grade"]]["nom"]
-	_nom.text = "%s %s" % [fiche_grade, u["nom"]]
+	_grade.text = fiche_grade.to_upper()
+	_nom.text = u["nom"]
 	_pa.max_value = u["pa_max"]
 	_pa.value = u["pa"]
-	_pa_texte.text = "PA %d/%d" % [u["pa"], u["pa_max"]]
+	_pa_texte.text = "%d/%d PA" % [u["pa"], u["pa_max"]]
 	_pv.max_value = u["pv_max"]
 	_pv.value = u["pv"]
-	_pv_texte.text = "PV %d/%d%s" % [u["pv"], u["pv_max"], " · saigne" if u["saigne"] else ""]
+	_pv_texte.text = "%d/%d PV%s" % [u["pv"], u["pv_max"], " · saigne" if u["saigne"] else ""]
 	var arme: Dictionary = combat.arme_de(u)
 	_detail.text = "%s %d/%d · moral %d%s" % [arme["nom"], u["munitions"], arme["chargeur"], u["moral"],
 		" · marqué" if u["marque"] > 0 else ""]
 
 	if _libre() and not u["tourelle"]:
-		_action("Accroupi ✓" if u["accroupi"] else "S'accroupir", "4 PA", u["pa"] >= 4,
-			func() -> void: _ordre(func() -> bool: return combat.accroupir(_selection)))
-		_action("Recharger", "15 PA", u["pa"] >= 15 and u["munitions"] < arme["chargeur"],
-			func() -> void: _ordre(func() -> bool: return combat.recharger(_selection)))
-		_action("Se tourner" if _mode != "pivot" else "Se tourner ✓", "1 PA/cran", u["pa"] >= 1, func() -> void:
+		_action("Se lever" if u["accroupi"] else "S'accroupir", 4, u["pa"] >= 4,
+			func() -> void: _ordre(func() -> bool: return combat.accroupir(_selection)),
+			"debout" if u["accroupi"] else "accroupir")
+		_action("Recharger", 15, u["pa"] >= 15 and u["munitions"] < arme["chargeur"],
+			func() -> void: _ordre(func() -> bool: return combat.recharger(_selection)), "recharger")
+		_action("Se tourner", 1, u["pa"] >= 1, func() -> void:
 			_annuler()
 			_mode = "pivot"
 			_confirmer_message("Touche une case : le soldat se tourne vers elle.", [])
-			_maj())
+			_maj(), "tourner", _mode == "pivot").tooltip_text = "1 PA par cran"
 		for k in u["objets"].size():
 			var o: Dictionary = u["objets"][k]
 			var def: Dictionary = Donnees.lire("equipement")[o["id"]]
 			var suffixe := " ×%d" % o["charges"] if o["charges"] < 99 else ""
-			var b := _action(def["nom"].get_slice(" ", 0) + suffixe + (" ✓" if _mode == "objet:%d" % k else ""),
-				"%d PA" % combat.cout_objet(u, k), u["pa"] >= combat.cout_objet(u, k), _choisir_objet.bind(k))
+			var b := _action(def["nom"].get_slice(" ", 0) + suffixe, combat.cout_objet(u, k),
+				u["pa"] >= combat.cout_objet(u, k), _choisir_objet.bind(k), o["id"], _mode == "objet:%d" % k)
 			b.tooltip_text = "%s — %s" % [def["nom"], def["description"]]
 		for o: Dictionary in e["objets_sol"]:
 			if o["p"] == u["p"] or Carte.adjacent(o["p"], u["p"]):
-				_action("Ramasser", "6 PA", u["pa"] >= 6,
-					func() -> void: _ordre(func() -> bool: return combat.ramasser(_selection)))
+				_action("Ramasser", 6, u["pa"] >= 6,
+					func() -> void: _ordre(func() -> bool: return combat.ramasser(_selection)), "ramasser")
 				break
 	if _libre():
-		UI.bouton("Suivant ▶", _suivant_et_maj, _actions, "Soldat suivant (%s)" % Options.nom_touche("soldat_suivant"))
+		_action("Suivant", 0, true, _suivant_et_maj, "suivant").tooltip_text = \
+			"Soldat suivant (%s)" % Options.nom_touche("soldat_suivant")
 		if combat.peut_evacuer():
-			UI.bouton("Évacuer", _demander_evacuation, _actions)
+			_action("Évacuer", 0, true, _demander_evacuation, "evacuer")
 		_bouton_fin()
 	_maj_portee()
 
 
 func _bouton_fin() -> void:
-	var b := UI.bouton("Fin du tour", _fin_tour, _actions)
-	b.add_theme_color_override("font_color", UI.AMBRE)
+	var b := _action("Fin du tour", 0, true, _fin_tour, "fin")
+	for couleur: String in ["font_color", "icon_normal_color"]:
+		b.add_theme_color_override(couleur, UI.AMBRE)
 
 
-func _action(nom: String, cout: String, possible: bool, action: Callable) -> Button:
-	var b := UI.bouton("%s\n%s" % [nom, cout], action, _actions)
+## Bouton d'action : icône, nom, et coût en points d'action dans le coin.
+func _action(nom: String, cout: int, possible: bool, action: Callable, icone: String, actif: bool = false) -> Button:
+	var b := UI.bouton(nom, action, _actions, "", icone)
 	b.disabled = not possible
 	b.add_theme_font_size_override("font_size", int(13 * Options.taille_texte))
-	b.custom_minimum_size = Vector2(78, 46)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.custom_minimum_size = Vector2(94, 66)
+	if _petit:
+		UI.compacter(b, Vector2(78, 54))
+		if cout > 0:
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT # le prix occupe le coin droit
+	if actif:
+		b.add_theme_stylebox_override("normal", b.get_theme_stylebox("pressed"))
+		b.add_theme_color_override("icon_normal_color", UI.AMBRE)
+	if cout > 0:
+		var prix := UI.texte("%d PA" % cout, UI.AMBRE if possible else UI.DOUX, 0.66)
+		prix.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prix.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		prix.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		prix.offset_right = -4
+		prix.offset_top = 1
+		b.add_child(prix)
 	return b
 
 

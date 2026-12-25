@@ -34,8 +34,8 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Niveaux de qualité dans `data/qualite.json`.
 - `preload` plutôt que `class_name` : le projet se lance sans étape d'import préalable.
 - Ressources externes : textures photographiées, ciels HDRI et quelques objets scannés de
-  Poly Haven (CC0, auteurs dans `CREDITS.md`), depuis le 2026-12-25. Le reste (personnages,
-  Arrivants, la plupart des décors, sons, musiques) est généré par code. Police de symboles
+  Poly Haven (CC0, auteurs dans `CREDITS.md`), depuis le 2026-12-25. Le reste (vêtements,
+  armures, Arrivants, véhicules, bâtiments, sons, musiques) est généré par code. Police de symboles
   tirée de DejaVu (`polices/`), car le web et Android n'ont pas ces signes.
 - `outils/banques.py` télécharge et prépare (teintes recalées sur les anciennes textures pour
   garder l'éclairage) ; `outils/modeles/photo.py` assemble et allège les modèles scannés.
@@ -43,6 +43,21 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   les textures photographiées.
 - Essayés puis écartés : les touffes d'herbe scannées, invisibles à l'échelle du jeu.
 - L'environnement cloud « ufo » autorise api.polyhaven.com et dl.polyhaven.org.
+- Troisième refonte des graphismes, le 2026-12-25 (« Refais les graphismes »).
+- Personnages : corps MakeHuman (CC0, paquet `anny`) habillés, sculptés puis cuits sur un modèle
+  léger par `outils/modeles/{corps,atelier,soldats,creatures}.py` → surfaces et textures `m_*`
+  (`outils/installer_textures.py`). Têtes à part, teint et cheveux colorés dans le jeu.
+  Prénoms accordés au visage (visage impair : femme).
+- Transport `navette` : vu en coupe pendant le combat ; `albatros`, fermé, sert au hangar.
+- Gros objets : les cases voisines forment une seule voiture, un fourgon ou un conteneur
+  (`_gros` dans `jeu/decors.gd`).
+- Nuit : lune, lumière d'appoint, ambiance et exposition par biome dans `data/biomes.json`.
+- Globe : `outils/terre.py` (image satellite MIT, villes GeoNames CC BY). Les cartes de nuit de
+  la NASA trouvées dans d'autres paquets sont écartées : origine non prouvée.
+- Interface : thème dans `jeu/ui.gd`, icônes au trait dans `jeu/icones.gd`, police Barlow (OFL).
+  Le nom d'une unité ne s'affiche que si elle est choisie ou survolée.
+- Quitter : toujours passer par `scripts/fermeture.gd`. Godot 4.8 se bloque sinon quand des
+  matières sont encore en préparation (constaté 6 fois sur 6 juste après un chargement).
 - Modèles : `outils/modeles/*.py` (Blender en module Python `bpy`) → fichiers glTF →
   `outils/convertir.gd` → `modeles/*.scn`. La couleur de sommet porte l'ombrage ambiant ; le nom
   de chaque surface désigne sa matière (`jeu/matieres.gd`). Repère : y en haut, -z devant.

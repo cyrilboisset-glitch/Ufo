@@ -1,29 +1,20 @@
-## Globe en 3D : continents dessinés par code, jour et nuit, repères et commandes.
+## Globe en 3D : image satellite, jour et nuit, nuages, repères et commandes.
 extends Node3D
 
 signal repere_clique(type: String, id: int)
 signal point_clique(lat: float, lon: float)
 
 const Campagne := preload("res://regles/campagne.gd")
-const Donnees := preload("res://regles/donnees.gd")
 const UI := preload("res://jeu/ui.gd")
+const Matieres := preload("res://jeu/matieres.gd")
 
 const RAYON := 10.0
-## Contours simplifiés des continents : suite de (longitude, latitude).
-const TERRES := [
-	[-168, 66, -156, 71, -125, 70, -95, 72, -82, 73, -62, 60, -55, 52, -66, 45, -70, 42, -76, 35, -81, 31, -80, 25, -84, 30, -97, 26, -97, 21, -87, 21, -88, 16, -83, 9, -78, 8, -86, 13, -95, 16, -105, 20, -110, 24, -117, 32, -124, 40, -124, 48, -135, 58, -150, 61, -165, 55],
-	[-78, 8, -72, 12, -60, 9, -50, 0, -35, -6, -39, -14, -41, -22, -48, -28, -58, -38, -65, -42, -69, -55, -74, -52, -73, -38, -70, -18, -76, -14, -81, -5, -80, 2],
-	[-17, 15, -16, 28, -9, 33, -5, 36, 10, 37, 20, 32, 32, 31, 34, 28, 39, 16, 43, 12, 51, 12, 42, -1, 40, -10, 35, -24, 27, -34, 18, -34, 12, -18, 9, -1, 9, 4, -8, 5],
-	[-10, 36, -9, 43, -2, 43, -5, 48, 2, 51, 8, 54, 10, 57, 5, 59, 5, 62, 14, 68, 25, 71, 40, 67, 45, 68, 60, 69, 68, 73, 80, 73, 105, 78, 115, 74, 140, 73, 160, 70, 180, 68, 180, 65, 163, 60, 157, 51, 155, 59, 142, 59, 135, 54, 141, 48, 130, 42, 126, 35, 122, 40, 118, 38, 122, 30, 116, 23, 108, 21, 106, 10, 100, 13, 103, 2, 98, 8, 94, 16, 90, 22, 80, 15, 77, 8, 72, 20, 66, 25, 57, 26, 59, 22, 52, 17, 43, 13, 39, 22, 35, 28, 36, 36, 27, 37, 26, 40, 23, 38, 19, 40, 13, 45, 16, 38, 8, 44, 3, 43, -2, 37],
-	[113, -22, 122, -18, 130, -12, 136, -12, 142, -11, 146, -19, 153, -27, 150, -37, 140, -38, 131, -32, 115, -34],
-	[-45, 60, -22, 70, -18, 80, -35, 83, -68, 78, -55, 68],
-	[-5, 50, 1, 51, 2, 53, -2, 56, -3, 58, -6, 58, -5, 55, -3, 53, -5, 52],
-	[130, 31, 136, 34, 141, 36, 142, 40, 145, 44, 141, 45, 140, 41, 136, 37, 131, 34],
-	[44, -13, 50, -16, 47, -25, 44, -22],
-	[95, 5, 105, -5, 115, -8, 125, -9, 141, -9, 134, -2, 120, 1, 117, 7, 108, 2, 100, 2],
-	[172, -35, 178, -38, 174, -41, 170, -46, 167, -45, 173, -40],
-	[-180, -78, -150, -76, -100, -73, -62, -64, -58, -70, -20, -71, 20, -69, 60, -67, 100, -66, 140, -66, 170, -72, 180, -78, 180, -90, -180, -90],
-]
+const HEXAGONE: PackedVector2Array = [Vector2(0, -10), Vector2(8.7, -5), Vector2(8.7, 5), Vector2(0, 10), Vector2(-8.7, 5), Vector2(-8.7, -5)]
+const LOSANGE: PackedVector2Array = [Vector2(0, -11), Vector2(10, 0), Vector2(0, 11), Vector2(-10, 0)]
+const TRIANGLE: PackedVector2Array = [Vector2(0, -11), Vector2(10.5, 8), Vector2(-10.5, 8)]
+const FLECHE: PackedVector2Array = [Vector2(0, -9), Vector2(7, 8), Vector2(0, 4), Vector2(-7, 8)]
+
+static var _images := {}
 
 var campagne: RefCounted
 var camera := Camera3D.new()
@@ -34,8 +25,10 @@ var mode_placement := false
 
 var _terre := ShaderMaterial.new()
 var _nuages := ShaderMaterial.new()
+var _halo := ShaderMaterial.new()
 var _calque := Control.new()
 var _reperes: Array = [] # {type, id, pos}
+var _cartouches: Array[Rect2] = []
 var _doigts := {}
 var _appui := Vector2.ZERO
 var _glisse := false
@@ -45,33 +38,25 @@ func _ready() -> void:
 	var monde := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.008, 0.012, 0.028)
+	env.background_color = Color(0.004, 0.006, 0.013)
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.glow_enabled = true
-	env.glow_intensity = 0.6
+	env.glow_intensity = 0.45
+	env.glow_bloom = 0.04
 	monde.environment = env
 	add_child(monde)
 	_creer_etoiles()
-	var images := _peindre()
 	_terre.shader = preload("res://jeu/globe.gdshader")
-	_terre.set_shader_parameter("terre", images[0])
-	_terre.set_shader_parameter("villes", images[1])
-	_sphere(RAYON, _terre, 96)
-	var bruit := FastNoiseLite.new()
-	bruit.seed = 3
-	bruit.frequency = 0.012
-	bruit.fractal_octaves = 5
-	var texture := NoiseTexture2D.new()
-	texture.width = 512
-	texture.height = 256
-	texture.seamless = true
-	texture.noise = bruit
+	_terre.set_shader_parameter("terre", _image("globe"))
+	_terre.set_shader_parameter("masques", _image("globe_masques"))
+	_terre.set_shader_parameter("couverture", _image("globe_nuages"))
+	_sphere(RAYON, _terre, 128)
 	_nuages.shader = preload("res://jeu/nuages.gdshader")
-	_nuages.set_shader_parameter("bruit", texture)
-	_sphere(RAYON * 1.008, _nuages, 64)
-	var halo := ShaderMaterial.new()
-	halo.shader = preload("res://jeu/atmosphere.gdshader")
-	_sphere(RAYON * 1.09, halo, 64)
+	_nuages.set_shader_parameter("couverture", _image("globe_nuages"))
+	_sphere(RAYON * 1.007, _nuages, 128)
+	_halo.shader = preload("res://jeu/atmosphere.gdshader")
+	_halo.set_shader_parameter("rayon", RAYON)
+	_sphere(RAYON * 1.10, _halo, 96)
 	camera.fov = 45
 	add_child(camera)
 	var calque := CanvasLayer.new()
@@ -96,108 +81,50 @@ func _sphere(rayon: float, matiere: Material, segments: int) -> void:
 	add_child(m)
 
 
+## Les images restent en mémoire tant qu'on ne part pas au combat.
+static func _image(nom: String) -> ImageTexture:
+	if not _images.has(nom):
+		var i := Image.new()
+		i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://textures/%s.img" % nom))
+		if Matieres.petit and i.get_width() > 2048:
+			i.resize(2048, 1024, Image.INTERPOLATE_BILINEAR)
+		i.generate_mipmaps()
+		_images[nom] = ImageTexture.create_from_image(i)
+	return _images[nom]
+
+
+static func liberer() -> void:
+	_images.clear()
+
+
+## Ciel étoilé, plus dense le long d'une voie lactée.
 func _creer_etoiles() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var q := QuadMesh.new()
-	q.size = Vector2(0.45, 0.45)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.albedo_color = Color(0.75, 0.82, 1.0)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://jeu/etoile.gdshader")
 	q.material = m
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = q
-	mm.instance_count = 500
-	for i in 500:
-		var v := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized() * 300.0
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.5, 1.6)), v))
+	mm.instance_count = 2600
+	var axe := Vector3(0.45, 0.8, 0.35).normalized()
+	for i in mm.instance_count:
+		var v := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+		var voie := i % 5 < 3
+		if voie:
+			v = (v - axe * v.dot(axe) * (1.0 - absf(rng.randfn()) * 0.16)).normalized()
+		var eclat := pow(rng.randf(), 5.0)
+		var taille := (0.8 if voie else 1.0) + eclat * 2.2
+		var teinte := Color(0.72, 0.82, 1.0).lerp(Color(1.0, 0.82, 0.62), pow(rng.randf(), 2.0))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * taille), v * 300.0))
+		mm.set_instance_color(i, teinte * ((0.22 if voie else 0.4) + eclat))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
-
-
-## Peint la carte du monde (terre et lumières des villes).
-func _peindre() -> Array:
-	var w := 1024
-	var h := 512
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 2041
-	var bruit := FastNoiseLite.new()
-	bruit.seed = 8
-	bruit.frequency = 0.03
-	var carte := Image.create(w, h, false, Image.FORMAT_RGB8)
-	carte.fill(Color(0.03, 0.09, 0.18))
-	var terre := PackedByteArray()
-	terre.resize(w * h)
-	terre.fill(0)
-	for t: Array in TERRES:
-		var points := PackedVector2Array()
-		var n := t.size() / 2
-		for i in n:
-			var a := Vector2(t[i * 2], t[i * 2 + 1])
-			var b := Vector2(t[(i + 1) % n * 2], t[(i + 1) % n * 2 + 1])
-			_dentelle(points, a, b, 3, rng)
-		var pixels := PackedVector2Array()
-		for p in points:
-			pixels.append(Vector2((p.x + 180.0) / 360.0 * w, (90.0 - p.y) / 180.0 * h))
-		# Remplissage ligne par ligne.
-		for y in h:
-			var croisements: Array = []
-			var cy := y + 0.5
-			for i in pixels.size():
-				var a := pixels[i]
-				var b := pixels[(i + 1) % pixels.size()]
-				if (a.y <= cy) != (b.y <= cy):
-					croisements.append(a.x + (cy - a.y) * (b.x - a.x) / (b.y - a.y))
-			croisements.sort()
-			for i in range(0, croisements.size() - 1, 2):
-				for x in range(maxi(0, int(croisements[i])), mini(w, int(croisements[i + 1]) + 1)):
-					terre[x + y * w] = 1
-	for y in h:
-		var lat := 90.0 - (y + 0.5) / h * 180.0
-		for x in w:
-			if not terre[x + y * w]:
-				continue
-			var v := bruit.get_noise_2d(x, y)
-			var couleur := Color(0.13, 0.28, 0.18)
-			var al := absf(lat)
-			if al > 66.0 or lat < -60.0:
-				couleur = Color(0.72, 0.8, 0.88)
-			elif al > 50.0:
-				couleur = Color(0.16, 0.27, 0.22)
-			elif al > 12.0 and al < 34.0 and bruit.get_noise_2d(x * 0.4 + 500, y * 0.4) > -0.05:
-				couleur = Color(0.5, 0.4, 0.23)
-			elif al <= 12.0:
-				couleur = Color(0.08, 0.25, 0.14)
-			couleur = couleur.lightened(maxf(0.0, v) * 0.35).darkened(maxf(0.0, -v) * 0.35)
-			# Côtes soulignées.
-			if x > 0 and y > 0 and x < w - 1 and y < h - 1 \
-					and not (terre[x - 1 + y * w] and terre[x + 1 + y * w] and terre[x + (y - 1) * w] and terre[x + (y + 1) * w]):
-				couleur = Color(0.3, 0.65, 0.75)
-			carte.set_pixel(x, y, couleur)
-	var villes := Image.create(w, h, false, Image.FORMAT_R8)
-	for region: Dictionary in Donnees.lire("economie")["regions"]:
-		for amas in 14:
-			var centre := Vector2((region["lon"] + rng.randfn() * 14.0 + 180.0) / 360.0 * w,
-				(90.0 - region["lat"] - rng.randfn() * 9.0) / 180.0 * h)
-			for i in 26:
-				var p := centre + Vector2(rng.randfn(), rng.randfn()) * 5.0
-				var x := int(p.x)
-				var y := int(p.y)
-				if x >= 0 and y >= 0 and x < w and y < h and terre[x + y * w]:
-					villes.set_pixel(x, y, Color(rng.randf_range(0.4, 1.0), 0, 0))
-	return [ImageTexture.create_from_image(carte), ImageTexture.create_from_image(villes)]
-
-
-func _dentelle(points: PackedVector2Array, a: Vector2, b: Vector2, profondeur: int, rng: RandomNumberGenerator) -> void:
-	if profondeur == 0 or a.distance_to(b) < 2.0 or absf(a.x) >= 180.0 or a.y <= -89.0:
-		points.append(a)
-		return
-	var m := (a + b) / 2.0 + (b - a).orthogonal() * rng.randf_range(-0.16, 0.16)
-	_dentelle(points, a, m, profondeur - 1, rng)
-	_dentelle(points, m, b, profondeur - 1, rng)
 
 
 func _placer() -> void:
@@ -223,6 +150,10 @@ func maj_soleil() -> void:
 	var soleil: Vector3 = Campagne.vecteur(declinaison, (12.0 - heure) * 15.0)
 	_terre.set_shader_parameter("soleil", soleil)
 	_nuages.set_shader_parameter("soleil", soleil)
+	_halo.set_shader_parameter("soleil", soleil)
+	var derive := fposmod(campagne.s["t"] / 60.0 * 0.0006, 1.0)
+	_terre.set_shader_parameter("derive", derive)
+	_nuages.set_shader_parameter("derive", derive)
 
 
 func _process(_delta: float) -> void:
@@ -248,24 +179,53 @@ func _cercle(lat: float, lon: float, rayon_km: float, couleur: Color) -> void:
 		var e: Variant = _projeter(q.x, q.y, 1.006)
 		if e == null:
 			if points.size() > 1:
-				_calque.draw_polyline(points, couleur, 1.0)
+				_calque.draw_polyline(points, couleur, 1.2, true)
 			points = PackedVector2Array()
 		else:
 			points.append(e)
 	if points.size() > 1:
-		_calque.draw_polyline(points, couleur, 1.0)
+		_calque.draw_polyline(points, couleur, 1.2, true)
 
 
+## Nom sur un cartouche sombre, à côté du repère.
 func _etiquette(p: Vector2, texte: String, couleur: Color) -> void:
-	var police := ThemeDB.fallback_font
-	var taille := 13
-	taille = int(ThemeDB.get_default_theme().default_font_size * 0.85)
-	_calque.draw_string_outline(police, p + Vector2(10, 4), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, 6, Color(0, 0, 0, 0.85))
-	_calque.draw_string(police, p + Vector2(10, 4), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
+	var police := ThemeDB.get_default_theme().default_font
+	var taille := int(ThemeDB.get_default_theme().default_font_size * 0.86)
+	var t := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille)
+	# Deux repères voisins : le second nom descend d'une ligne.
+	var cadre := Rect2(p + Vector2(15, -t.y / 2.0 - 1), t + Vector2(12, 2))
+	for essai in 6:
+		var pris := false
+		for autre: Rect2 in _cartouches:
+			pris = pris or autre.intersects(cadre)
+		if not pris:
+			break
+		cadre.position.y += t.y + 5.0
+	_cartouches.append(cadre)
+	_calque.draw_rect(cadre, Color(0.01, 0.025, 0.045, 0.78))
+	_calque.draw_rect(Rect2(cadre.position, Vector2(2, cadre.size.y)), couleur)
+	_calque.draw_string(police, cadre.position + Vector2(7, 1 + police.get_ascent(taille)), texte, HORIZONTAL_ALIGNMENT_LEFT,
+		-1, taille, UI.TEXTE)
+
+
+## Repère au trait, avec une onde qui s'élargit pour ce qui demande une décision.
+func _repere(p: Vector2, points: PackedVector2Array, couleur: Color, onde: bool = false) -> void:
+	var forme := PackedVector2Array()
+	for q in points:
+		forme.append(p + q)
+	_calque.draw_colored_polygon(forme, Color(couleur, 0.28))
+	forme.append(forme[0])
+	_calque.draw_polyline(forme, Color(0, 0, 0, 0.6), 4.0, true)
+	_calque.draw_polyline(forme, couleur, 1.8, true)
+	_calque.draw_circle(p, 2.2, couleur, true, -1.0, true)
+	if onde:
+		var phase := fposmod(Time.get_ticks_msec() / 1600.0, 1.0)
+		_calque.draw_arc(p, 9.0 + phase * 20.0, 0, TAU, 40, Color(couleur, 0.7 * (1.0 - phase)), 1.5, true)
 
 
 func _dessiner() -> void:
 	_reperes.clear()
+	_cartouches.clear()
 	if campagne == null:
 		return
 	var s: Dictionary = campagne.s
@@ -274,38 +234,30 @@ func _dessiner() -> void:
 			_cercle(b["lat"], b["lon"], 2000.0, Color(0.3, 0.85, 1.0, 0.35))
 		var p: Variant = _projeter(b["lat"], b["lon"])
 		if p != null:
-			_calque.draw_rect(Rect2(p - Vector2(6, 6), Vector2(12, 12)), UI.CYAN)
-			_calque.draw_rect(Rect2(p - Vector2(8, 8), Vector2(16, 16)), Color.BLACK, false, 1.5)
+			_repere(p, HEXAGONE, UI.CYAN)
 			_etiquette(p, b["nom"], UI.CYAN)
 			_reperes.append({"type": "base", "id": b["id"], "pos": p})
 	for m: Dictionary in s["missions"]:
 		var p: Variant = _projeter(m["lat"], m["lon"])
 		if p != null:
-			var losange := PackedVector2Array([p + Vector2(0, -10), p + Vector2(9, 0), p + Vector2(0, 10), p + Vector2(-9, 0)])
-			_calque.draw_colored_polygon(losange, UI.AMBRE)
-			losange.append(losange[0])
-			_calque.draw_polyline(losange, Color.BLACK, 1.5)
-			_etiquette(p, "◆ " + campagne.nom_mission(m).get_slice(" — ", 0), UI.AMBRE)
+			_repere(p, LOSANGE, UI.AMBRE, true)
+			_etiquette(p, campagne.nom_mission(m).get_slice(" — ", 0), UI.AMBRE)
 			_reperes.append({"type": "mission", "id": m["id"], "pos": p})
 	for o: Dictionary in s["ovnis"]:
 		if not o["detecte"]:
 			continue
 		var p: Variant = _projeter(o["lat"], o["lon"], 1.04)
 		if p != null:
-			var t := PackedVector2Array([p + Vector2(0, -10), p + Vector2(10, 8), p + Vector2(-10, 8)])
-			_calque.draw_colored_polygon(t, UI.ROUGE)
-			t.append(t[0])
-			_calque.draw_polyline(t, Color.BLACK, 1.5)
-			_etiquette(p, "▲ " + campagne.nom_ovni(o), UI.ROUGE)
+			_repere(p, TRIANGLE, UI.ROUGE, true)
+			_etiquette(p, campagne.nom_ovni(o), UI.ROUGE)
 			_reperes.append({"type": "ovni", "id": o["id"], "pos": p})
 	for a: Dictionary in s["appareils"]:
 		if a["etat"] == "au_sol":
 			continue
 		var p: Variant = _projeter(a["lat"], a["lon"], 1.03)
 		if p != null:
-			_calque.draw_circle(p, 6.0, Color.WHITE)
-			_calque.draw_arc(p, 7.5, 0, TAU, 20, Color.BLACK, 1.5)
-			_etiquette(p, "● " + a["nom"], Color.WHITE)
+			_repere(p, FLECHE, Color.WHITE)
+			_etiquette(p, a["nom"], Color.WHITE)
 			var b: Dictionary = campagne.base_par_id(a["base"])
 			if not b.is_empty():
 				var q: Variant = _projeter(b["lat"], b["lon"])

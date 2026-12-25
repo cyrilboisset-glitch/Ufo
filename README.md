@@ -58,8 +58,22 @@ Les fichiers de `textures/` et `modeles/` sont dans le dépôt : rien à refaire
     python3 -I outils/banques.py /tmp/cache modeles
     python -I outils/modeles/photo.py /tmp/cache /tmp/glb   # Python avec le module bpy
     godot --headless --path . -s outils/convertir.gd -- /tmp/glb
-    python outils/modeles/generer.py /tmp/glb        # Python avec le module bpy (Blender)
+    python -I outils/modeles/feuillages.py /tmp/cache       # rameaux et feuilles des arbres
+    python outils/modeles/generer.py /tmp/glb        # armes, décors, véhicules (module bpy)
     godot --headless --path . -s outils/convertir.gd -- /tmp/glb
+
+Personnages et Arrivants (sculptés finement, puis « cuits » sur un modèle léger ; environ une
+minute chacun). Il faut le dossier `data/mpfb2` du paquet Python `anny` (MakeHuman, CC0) :
+
+    export VIGIE_CORPS=/chemin/anny/data/mpfb2 VIGIE_CACHE=/tmp/cache_corps VIGIE_TAILLE=1024
+    python outils/modeles/soldats.py /tmp/persos soldat_treillis_h   # et les autres noms de TOUS
+    python outils/modeles/creatures.py /tmp/persos arpenteur
+    python3 outils/installer_textures.py /tmp/persos
+    godot --headless --path . -s outils/convertir.gd -- /tmp/persos
+
+Globe (`bmng.jpg` du paquet `basemap-data`, `cities1000.json` du paquet `geonamescache`) :
+
+    python3 -I outils/terre.py bmng.jpg cities1000.json textures
 
 ## Tests
 
@@ -76,6 +90,7 @@ Les fichiers de `textures/` et `modeles/` sont dans le dépôt : rien à refaire
     godot --path . -s tests/photo_combat.gd -- --type=crash --biome=village --tout --sortie=/chemin/nom
     godot --path . -s tests/photo_base.gd -- --sortie=/chemin/nom
     godot --path . -s tests/photo_modeles.gd -- --sortie=/chemin/nom
+    godot --path . -s tests/photo_ecrans.gd -- --sortie=/chemin --ecrans=titre,globe,fiche
 
 ## Mesurer les performances du PC
 

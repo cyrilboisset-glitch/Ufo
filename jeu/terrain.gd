@@ -32,10 +32,11 @@ func _init(carte_: Dictionary, biome_: Dictionary, nom_: String) -> void:
 
 
 func matiere(z: int) -> ShaderMaterial:
-	var image := Image.create(carte["w"], carte["h"], false, Image.FORMAT_R8)
+	var image := Image.create(carte["w"], carte["h"], false, Image.FORMAT_RG8)
 	for y in carte["h"]:
 		for x in carte["w"]:
-			image.set_pixel(x, y, Color(Carte.sol(carte, Vector3i(x, y, z)) / 255.0, 0, 0))
+			image.set_pixel(x, y, Color(Carte.sol(carte, Vector3i(x, y, z)) / 255.0,
+				(_marque(Vector3i(x, y, z)) if nom == "ville" else 0) / 255.0, 0))
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	var sols := Matieres.sols()
@@ -46,11 +47,32 @@ func matiere(z: int) -> ShaderMaterial:
 	m.set_shader_parameter("bruit", Matieres.texture("bruit"))
 	m.set_shader_parameter("dims", Vector2(carte["w"], carte["h"]))
 	m.set_shader_parameter("cote", C)
-	m.set_shader_parameter("dehors", int(biome["sol"]))
+	m.set_shader_parameter("dehors", int(biome.get("dehors", biome["sol"])))
+	m.set_shader_parameter("urbain", {"ville": 1, "industriel": 2}.get(nom, 0))
 	m.set_shader_parameter("humide", 1.0 if String(biome["meteo"]) == "pluie" else 0.0)
 	m.set_shader_parameter("enneige", 1.0 if nom == "village" else 0.0)
 	m.set_shader_parameter("echelles", PackedFloat32Array(Matieres.ECHELLES))
 	return m
+
+
+## Marquage de la chaussée au milieu d'une rue : 1 le long de x, 2 le long de z, 0 rien.
+func _marque(p: Vector3i) -> int:
+	if Carte.sol(carte, p) != 4:
+		return 0
+	var portee := func(d: Vector3i) -> int:
+		var k := 0
+		while Carte.dans(carte, p + d * (k + 1)) and Carte.sol(carte, p + d * (k + 1)) == 4:
+			k += 1
+		return k
+	var ouest: int = portee.call(Vector3i(-1, 0, 0))
+	var est: int = portee.call(Vector3i(1, 0, 0))
+	var nord: int = portee.call(Vector3i(0, -1, 0))
+	var sud: int = portee.call(Vector3i(0, 1, 0))
+	if ouest + est >= 8 and nord == sud and nord in [1, 2, 3]:
+		return 1
+	if nord + sud >= 8 and ouest == est and ouest in [1, 2, 3]:
+		return 2
+	return 0
 
 
 ## Hauteur du sol en un point du monde (nulle au pied des sols durs).

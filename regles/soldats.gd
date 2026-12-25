@@ -14,10 +14,18 @@ static func nouveau(rng: RandomNumberGenerator, id: int) -> Dictionary:
 		stats[cle] = rng.randi_range(int(c["min"]), int(c["max"]))
 	var prenoms: Array = d["prenoms"]
 	var noms: Array = d["noms"]
+	var prenom: String = prenoms[rng.randi() % prenoms.size()]
+	var nom: String = noms[rng.randi() % noms.size()]
+	# Un visage impair est celui d'une femme : il suit le prénom, sauf s'il est mixte.
+	var visage := rng.randi() % 1000000
+	if d["feminins"].has(prenom):
+		visage |= 1
+	elif d["masculins"].has(prenom):
+		visage &= ~1
 	return {
 		"id": id,
-		"nom": "%s %s" % [prenoms[rng.randi() % prenoms.size()], noms[rng.randi() % noms.size()]],
-		"visage": rng.randi() % 1000000, "grade": 0, "xp": 0, "missions": 0, "tues": 0,
+		"nom": "%s %s" % [prenom, nom],
+		"visage": visage, "grade": 0, "xp": 0, "missions": 0, "tues": 0,
 		"stats": stats, "arme": "fusil", "armure": "treillis", "objets": ["grenade", "trousse"],
 		"blessure_jours": 0, "base": 0, "progres": {},
 	}

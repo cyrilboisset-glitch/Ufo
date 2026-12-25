@@ -12,10 +12,10 @@ void fragment() {
 		a *= smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.55, 0.67, t));
 		a *= 1.0 - smoothstep(0.6, 1.0, abs(UV.x * 2.0 - 1.0));
 	} else {
-		// Trait net au bord, puis lueur qui s'éteint vers l'intérieur.
-		float trait = 1.0 - smoothstep(0.16, 0.24, UV.x);
-		float lueur = (1.0 - UV.x) * (1.0 - UV.x) * 0.38;
-		a *= max(trait, lueur);
+		// Trait fin et discret, puis une lueur à peine visible vers l'intérieur.
+		float trait = smoothstep(0.02, 0.06, UV.x) * (1.0 - smoothstep(0.13, 0.17, UV.x));
+		float lueur = pow(1.0 - UV.x, 3.0) * 0.12;
+		a *= max(trait * 0.8, lueur);
 	}
 	ALPHA = a;
 }

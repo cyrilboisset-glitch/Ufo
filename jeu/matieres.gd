@@ -26,7 +26,22 @@ const DEFINITIONS := {
 	"acier": ["metal", Color(0.42, 0.50, 0.60), 2.0, 1.0, 1.0, 1.0],
 	"acier_sombre": ["metal", Color(0.22, 0.25, 0.30), 1.6, 0.9, 1.0, 1.0],
 	"blindage": ["blindage", Color(0.40, 0.46, 0.56), 2.2, 1.0, 1.0, 1.0],
-	"coque": ["blindage", Color(0.46, 0.56, 0.68), 1.8, 0.7, 0.7, 1.0],
+	"carapace": ["organique", Color(0.16, 0.15, 0.21), 1.8, 0.45, 0.35, 0.9],
+	"os_noir": ["organique", Color(0.10, 0.09, 0.12), 1.2, 0.40, 0.2, 0.8],
+	"fuselage": ["metal", Color(0.33, 0.37, 0.41), 2.6, 0.95, 0.25, 0.5],
+	"fuselage2": ["metal", Color(0.17, 0.19, 0.215), 2.2, 0.95, 0.3, 0.6],
+	"tole_sol": ["tole", Color(0.42, 0.44, 0.47), 1.5, 1.0, 0.8, 1.0],
+	"coupe": ["metal", Color(0.055, 0.06, 0.07), 1.0, 1.1, 0.2, 0.4],
+	"pale": ["metal", Color(0.05, 0.055, 0.06), 1.0, 0.9, 0.4, 0.4],
+	"pierre": ["beton", Color(0.95, 0.90, 0.82), 1.6, 1.0, 0.0, 1.4],
+	"paille": ["tissu", Color(0.86, 0.66, 0.30), 0.5, 1.0, 0.0, 1.6],
+	"carton": ["tissu", Color(0.56, 0.40, 0.25), 1.2, 1.0, 0.0, 0.3],
+	"sac": ["tissu", Color(0.035, 0.037, 0.042), 1.0, 0.45, 0.0, 0.3],
+	"optique": ["metal", Color(0.80, 0.84, 0.88), 1.0, 0.25, 0.6, 0.1],
+	"feu_arriere": ["metal", Color(0.42, 0.02, 0.02), 1.0, 0.3, 0.1, 0.1],
+	"peint_orange": ["metal", Color(0.86, 0.30, 0.05), 1.6, 0.85, 0.2, 0.6],
+	"sangle": ["tissu", Color(0.20, 0.19, 0.16), 0.6, 1.0, 0.0, 1.0],
+	"sangle_orange": ["tissu", Color(0.62, 0.20, 0.05), 0.5, 1.0, 0.0, 1.0],
 	"peint_blanc": ["metal", Color(0.92, 0.93, 0.95), 2.0, 0.85, 0.3, 0.6],
 	"peint_rouge": ["metal", Color(0.72, 0.13, 0.09), 1.8, 0.7, 0.4, 0.6],
 	"peint_bleu": ["metal", Color(0.12, 0.27, 0.55), 1.8, 0.7, 0.4, 0.6],
@@ -57,6 +72,11 @@ const LUMINEUX := {
 	"ecran": [Color(0.25, 0.9, 1.0), 2.2],
 	"neon": [Color(0.75, 0.88, 1.0), 3.0],
 	"voyant_rouge": [Color(1.0, 0.18, 0.12), 3.5],
+	"voyant_vert": [Color(0.15, 1.0, 0.4), 3.0],
+	"phare": [Color(1.0, 0.94, 0.82), 6.0],
+	"lampe_soute": [Color(1.0, 0.74, 0.42), 2.6],
+	"lampe_rouge": [Color(1.0, 0.14, 0.08), 1.6],
+	"braise": [Color(1.0, 0.36, 0.10), 1.8],
 	"veine": [Color(0.55, 0.18, 0.95), 1.0],
 	"coeur": [Color(1.0, 0.2, 0.55), 3.0],
 	"cristal": [Color(0.35, 0.8, 1.0), 1.4],
@@ -75,7 +95,9 @@ static func image(nom: String) -> Image:
 	var i := Image.new()
 	i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://textures/%s.img" % nom))
 	if petit:
-		i.resize(256, 256, Image.INTERPOLATE_BILINEAR)
+		var cote := 512 if nom.begins_with("m_") else 256
+		if i.get_width() > cote:
+			i.resize(cote, cote, Image.INTERPOLATE_BILINEAR)
 	return i
 
 
@@ -121,8 +143,8 @@ static func materiau(nom: String) -> Material:
 
 
 static func connait(nom: String) -> bool:
-	return nom.begins_with("photo_") or DEFINITIONS.has(nom) or LUMINEUX.has(nom) \
-		or nom in ["vitre", "vitrage", "glacon", "sapin", "feuillage", "palme", "douille",
+	return nom.begins_with("photo_") or nom.begins_with("m_") or DEFINITIONS.has(nom) or LUMINEUX.has(nom) \
+		or nom in ["vitre", "vitrage", "vitre_sombre", "eau", "jet", "glacon", "sapin", "feuillage", "palme", "douille",
 		"brin", "brin_sec"]
 
 
@@ -151,7 +173,39 @@ static func _photo(cle: String) -> StandardMaterial3D:
 	return m
 
 
+## Matière d'un modèle cuit (surfaces « m_… ») : couleur, relief et état de surface propres.
+## Une teinte la décline (peau, cheveux, vêtements) ; le liseré détache la silhouette.
+static func atlas(nom: String, teinte := Color.WHITE, lisere := 0.0) -> StandardMaterial3D:
+	var cle := "%s %s %.2f" % [nom, teinte.to_html(), lisere]
+	if not _materiaux.has(cle):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = texture(nom + "_a")
+		m.albedo_color = teinte
+		m.normal_enabled = true
+		m.normal_texture = texture(nom + "_n")
+		var orm := texture(nom + "_o")
+		m.ao_enabled = true
+		m.ao_texture = orm
+		m.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		m.ao_light_affect = 0.35
+		m.roughness_texture = orm
+		m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		m.metallic = 1.0
+		m.metallic_texture = orm
+		m.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		if lisere > 0.0:
+			m.rim_enabled = true
+			m.rim = lisere
+			m.rim_tint = 0.4
+		if nom.begins_with("m_soldat") or nom.begins_with("m_civil"):
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED # un col ouvert montre sa doublure, pas le décor
+		_materiaux[cle] = m
+	return _materiaux[cle]
+
+
 static func _creer(nom: String) -> Material:
+	if nom.begins_with("m_"):
+		return atlas(nom)
 	if nom.begins_with("photo_"):
 		return _photo(nom.trim_prefix("photo_"))
 	var m := StandardMaterial3D.new()
@@ -165,10 +219,24 @@ static func _creer(nom: String) -> Material:
 		m.vertex_color_use_as_albedo = false
 		return m
 	match nom:
-		"vitrage": # vitres de voiture : sombres et brillantes, sans transparence
+		"vitrage", "vitre_sombre": # sombres et brillantes, sans transparence
 			m.albedo_color = Color(0.03, 0.045, 0.07)
 			m.roughness = 0.06
 			m.metallic = 0.6
+			return m
+		"eau":
+			m.albedo_color = Color(0.02, 0.05, 0.07)
+			m.roughness = 0.03
+			m.metallic = 0.2
+			m.normal_enabled = true
+			m.normal_texture = texture("glace_n")
+			m.normal_scale = 0.25
+			m.uv1_triplanar = true
+			return m
+		"jet":
+			m.albedo_color = Color(0.75, 0.88, 1.0, 0.35)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.1
 			return m
 		"vitre":
 			m.albedo_color = Color(0.35, 0.48, 0.65, 0.3)
@@ -198,11 +266,12 @@ static func _creer(nom: String) -> Material:
 			m.normal_enabled = true
 			m.normal_texture = texture(t + "_n")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.45
+			m.alpha_scissor_threshold = 0.3
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.roughness = 0.8
+			m.roughness = 0.75
+			m.albedo_color = {"sapin": Color(0.62, 0.74, 0.70), "feuillage": Color(0.80, 0.82, 0.72)}.get(nom, Color.WHITE)
 			m.backlight_enabled = true
-			m.backlight = Color(0.15, 0.22, 0.1)
+			m.backlight = Color(0.16, 0.22, 0.10)
 			return m
 		"brin", "brin_sec":
 			m.albedo_color = Color(0.3, 0.38, 0.15) if nom == "brin" else Color(0.62, 0.50, 0.27)

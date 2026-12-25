@@ -377,18 +377,6 @@ def blindage(d):
     enregistrer(d, "blindage", c, h, 0.34 + raye * 0.2, 0.7, relief=7)
 
 
-def camo(d):
-    """Camouflage en niveaux de gris, à teinter par la couleur de l'uniforme."""
-    k = 96
-    trame = (0.5 + 0.5 * np.sin(_X * k * math.tau)) * (0.5 + 0.5 * np.sin(_Y * k * math.tau))
-    c = np.full((N, N, 3), 0.80, np.float32)
-    for graine, ton, seuil in ((191, (0.56, 0.55, 0.50), 0.56), (192, (1.0, 0.98, 0.88), 0.62), (193, (0.36, 0.36, 0.34), 0.66)):
-        tache = lisse(seuil, seuil + 0.015, bruit(graine, 2.1, 2, 26))
-        c = melange(c, ton, tache)
-    c *= (0.93 + 0.07 * trame + 0.06 * (bruit(194, 0.8, 30) - 0.5))[..., None]
-    enregistrer(d, "camo", c, bruit(195, 2.3, 2) * 0.8 + trame * 0.05, 0.95, relief=7, creux=0.25)
-
-
 def armure(d):
     """Peinture d'armure claire, rayée et éraflée, à teinter."""
     j, i, arrondi = _appareillage(196, 2, 2, 0.004)
@@ -523,7 +511,7 @@ def nuances(d):
 
 
 TOUTES = [nuances, herbe, terre, neige, sable, asphalte, plancher, tole, organique, glace, beton,
-          brique, gres, bois, ecorce, roche, metal, rouille, tissu, blindage, camo, armure,
+          brique, gres, bois, ecorce, roche, metal, rouille, tissu, blindage, armure,
           branche_sapin, feuilles, palme, particules]
 
 if __name__ == "__main__":

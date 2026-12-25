@@ -7,6 +7,7 @@ var graine := -1
 
 var _vue := SubViewport.new()
 var _modele: Node3D
+var _objectif := Camera3D.new()
 
 
 func _init(graine_: int = 0, taille: float = 52.0) -> void:
@@ -20,26 +21,23 @@ func _init(graine_: int = 0, taille: float = 52.0) -> void:
 	add_child(_vue)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.06, 0.12, 0.2)
+	env.background_color = Color(0.035, 0.06, 0.09)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.45, 0.55, 0.75)
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var monde := WorldEnvironment.new()
 	monde.environment = env
 	_vue.add_child(monde)
 	# Lumière chaude de face, liseré froid par derrière.
-	for l: Array in [[Vector3(-30, 150, 0), Color(1.0, 0.93, 0.84), 1.25], [Vector3(-15, -55, 0), Color(0.4, 0.8, 1.0), 1.1]]:
+	for l: Array in [[Vector3(-30, 150, 0), Color(1.0, 0.90, 0.78), 0.92], [Vector3(-15, -55, 0), Color(0.4, 0.8, 1.0), 0.6]]:
 		var soleil := DirectionalLight3D.new()
 		soleil.rotation_degrees = l[0]
 		soleil.light_color = l[1]
 		soleil.light_energy = l[2]
 		_vue.add_child(soleil)
-	var objectif := Camera3D.new()
-	objectif.fov = 19.0
-	objectif.position = Vector3(-0.3, 1.69, -1.2)
-	_vue.add_child(objectif)
-	objectif.look_at_from_position(objectif.position, Vector3(0, 1.625, 0))
+	_objectif.fov = 17.5
+	_vue.add_child(_objectif)
 	var image := TextureRect.new()
 	image.texture = _vue.get_texture()
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -54,6 +52,9 @@ func changer(graine_: int) -> void:
 	if graine_ == graine:
 		return
 	graine = graine_
+	# Les femmes (visages impairs) sont un peu moins grandes : le cadre suit le regard.
+	var regard := 1.565 if graine_ % 2 == 1 else 1.645
+	_objectif.look_at_from_position(Vector3(-0.32, regard + 0.05, -1.2), Vector3(0, regard, 0))
 	if _modele != null:
 		_modele.queue_free()
 	var p := Personnage.new()

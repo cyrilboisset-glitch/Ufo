@@ -92,7 +92,7 @@ func _derouler() -> void:
 				await _photo(type + "_2")
 		await _photo(type + "_3")
 		print("%s : %s en %d tours" % [type, combat.e["resultat"] if combat.e["fini"] else "interrompu", combat.e["tour"]])
-	quit(0)
+	load("res://scripts/fermeture.gd").fermer(self, 0)
 
 
 ## Lance grenades, fumigènes et fusées dès que possible.

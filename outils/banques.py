@@ -52,13 +52,22 @@ MATIERES_MODELES = {
     "baril_a": ("Barrel_02", "Diffuse", False),
     "baril_b": ("barrel_03", "Diffuse", False),
     "roc": ("rock_moss_set_02", "Diffuse", False),
-    "roc_bloc": ("boulder_01", "Diffuse", False),
     "roc_sable": ("namaqualand_boulder_02", "Diffuse", False),
     "roc_sable_bloc": ("namaqualand_boulder_04", "Diffuse", False),
     "fougere": ("fern_02", "Diffuse", True),
     "souche": ("tree_stump_01", "Diffuse", False),
     "tronc": ("dead_tree_trunk", "Diffuse", False),
     "barriere": ("concrete_road_barrier", "Diffuse", False),
+    "reverbere": ("street_lamp_01", "Diffuse", False),
+    "sac_poubelle": ("trashbag", "Diffuse", False),
+    "pneu": ("old_tyre", "Diffuse", False),
+    "coffret": ("utility_box_01", "Diffuse", False),
+    "caisse_mili": ("old_military_crate", "Diffuse", False),
+    "jerrican": ("metal_jerrycan", "Diffuse", False),
+    "plaque": ("water_manhole_cover", "Diffuse", False),
+    "borne": ("fire_hydrant", "aged_diff", False),
+    "carton": ("cardboard_box_01", "Diffuse", False),
+    "groupe": ("portable_generator", "Diffuse", False),
 }
 
 
@@ -170,8 +179,9 @@ def matiere_modele(cache, cle):
         ecrire(f"textures/p_{cle}_a.img", np.dstack([couleur, alpha]), "RGBA", 90)
     else:
         ecrire(f"textures/p_{cle}_a.img", couleur, "RGB", 88)
-    ecrire(f"textures/p_{cle}_n.img", image(cache, d, ["nor_gl"]), "RGB", 90)
-    arm = image(cache, d, ["arm"])
+    vieux = "aged_" if carte.startswith("aged_") else ""
+    ecrire(f"textures/p_{cle}_n.img", image(cache, d, [vieux + "nor_gl"]), "RGB", 90)
+    arm = image(cache, d, ["arm"]) if not vieux else None
     if arm is None:
         ao = image(cache, d, ["AO", "ao"], "L")
         rug = image(cache, d, ["Rough", "rough"], "L")

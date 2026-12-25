@@ -29,10 +29,10 @@ func _texte(police: Font, centre: Vector2, texte: String, taille: int, couleur: 
 
 func _pastille(police: Font, centre: Vector2, texte: String, taille: int, couleur: Color) -> void:
 	var t := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille)
-	var cadre := Rect2(centre - Vector2(t.x / 2.0 + 8, t.y / 2.0 + 3), t + Vector2(16, 6))
-	draw_rect(cadre, Color(0.02, 0.05, 0.09, 0.78))
-	draw_rect(cadre, Color(couleur, 0.75), false, 1.0)
-	draw_string(police, cadre.position + Vector2(8, 3 + police.get_ascent(taille)), texte, HORIZONTAL_ALIGNMENT_LEFT,
+	var cadre := Rect2(centre - Vector2(t.x / 2.0 + 8, t.y / 2.0 + 2), t + Vector2(16, 4))
+	draw_rect(cadre, Color(0.012, 0.03, 0.05, 0.72))
+	draw_rect(Rect2(cadre.position + Vector2(0, cadre.size.y - 2), Vector2(cadre.size.x, 2)), Color(couleur, 0.8))
+	draw_string(police, cadre.position + Vector2(8, 1 + police.get_ascent(taille)), texte, HORIZONTAL_ALIGNMENT_LEFT,
 		-1, taille, couleur)
 
 
@@ -44,7 +44,7 @@ func _draw() -> void:
 	var visible_ := get_viewport_rect().grow(200.0)
 	for r: Dictionary in vue.reperes:
 		if r["z"] <= vue.niveau and not camera.is_position_behind(r["p"]):
-			_pastille(police, camera.unproject_position(r["p"]), r["texte"], 13, r["couleur"])
+			_pastille(police, camera.unproject_position(r["p"]), r["texte"], 12, r["couleur"])
 	for id: int in vue._etiquettes:
 		var info: Dictionary = vue._etiquettes[id]
 		var perso: Node3D = vue._persos[id]
@@ -69,14 +69,15 @@ func _unite(police: Font, p: Vector2, info: Dictionary) -> void:
 	if info["choisi"]:
 		teinte = AMBRE
 		draw_colored_polygon([p + Vector2(-7, -31), p + Vector2(7, -31), p + Vector2(0, -23)], AMBRE)
-	_texte(police, p + Vector2(0, -9), info["nom"], 14, teinte)
+	if info["choisi"] or info.get("survol", false):
+		_texte(police, p + Vector2(0, -9), info["nom"], 15, teinte)
 	if camp != 2 or ratio < 1.0:
 		var plein := ceili(clampf(ratio, 0.0, 1.0) * 5.0)
-		var couleur := ALIEN if camp == 1 else (Color(0.45, 0.95, 0.6) if ratio > 0.6 else
+		var couleur := ALIEN if camp == 1 else (Color(0.52, 0.94, 0.68) if ratio > 0.6 else
 			(AMBRE if ratio > 0.3 else ROUGE))
-		draw_rect(Rect2(p + Vector2(-24, -5), Vector2(48, 7)), OMBRE)
+		draw_rect(Rect2(p + Vector2(-20, -4), Vector2(40, 5)), Color(0, 0, 0.02, 0.6))
 		for i in 5:
-			draw_rect(Rect2(p + Vector2(-22.5 + i * 9.2, -3.5), Vector2(8, 4)),
-				couleur if i < plein else Color(1, 1, 1, 0.14))
+			draw_rect(Rect2(p + Vector2(-19 + i * 7.7, -3), Vector2(7, 3)),
+				couleur if i < plein else Color(1, 1, 1, 0.12))
 	if info["statut"] != "":
 		_texte(police, p + Vector2(0, 16), info["statut"], 13, ROUGE)

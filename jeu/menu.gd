@@ -14,6 +14,7 @@ const Campagne := preload("res://regles/campagne.gd")
 const Sauvegarde := preload("res://regles/sauvegarde.gd")
 const Qualite := preload("res://scripts/qualite.gd")
 const UI := preload("res://jeu/ui.gd")
+const Fermeture := preload("res://scripts/fermeture.gd")
 const Options := preload("res://jeu/options.gd")
 
 const NOMS_EMPLACEMENTS := {"auto": "Automatique", "manuel1": "Emplacement 1",
@@ -46,11 +47,12 @@ func _clic() -> void:
 		audio.jouer("clic")
 
 
-func _bouton(texte: String, action: Callable, parent: Node) -> Button:
+func _bouton(texte: String, action: Callable, parent: Node, icone: String = "") -> Button:
 	var b := UI.bouton(texte, func() -> void:
 		_clic()
-		action.call(), parent)
-	b.custom_minimum_size = Vector2(240, 46)
+		action.call(), parent, "", icone)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(260, 46)
 	return b
 
 
@@ -61,43 +63,52 @@ func accueil() -> void:
 		voile.color = Color(0, 0, 0, 0.6)
 		voile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_racine.add_child(voile)
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_racine.add_child(centre)
-	var page := UI.colonne(centre)
-	var titre := UI.texte("VIGIE", UI.AMBRE, 3.6 if not en_jeu else 2.0)
-	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	titre.add_theme_color_override("font_outline_color", Color.BLACK)
-	titre.add_theme_constant_override("outline_size", 8)
+	# Écran titre : colonne à gauche, la Terre reste visible à droite. Pause : au centre.
+	var marge := MarginContainer.new()
+	marge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_racine.add_child(marge)
+	if not en_jeu:
+		UI.marges(marge, 16)
+		var ecran := get_viewport().get_visible_rect().size
+		marge.add_theme_constant_override("margin_left", marge.get_theme_constant("margin_left") + int(ecran.x * 0.05))
+	var page := UI.colonne(marge)
+	page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if en_jeu else Control.SIZE_SHRINK_BEGIN
+	page.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var titre := UI.titre("VIGIE", UI.TEXTE, 5.2 if not en_jeu else 2.4)
+	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if en_jeu else HORIZONTAL_ALIGNMENT_LEFT
 	page.add_child(titre)
 	if not en_jeu:
-		var sous := UI.texte("Stratégie et tactique · 2041", UI.DOUX)
-		sous.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sous.add_theme_color_override("font_outline_color", Color.BLACK)
-		sous.add_theme_constant_override("outline_size", 6)
-		page.add_child(sous)
+		var filet := ColorRect.new()
+		filet.color = UI.AMBRE
+		filet.custom_minimum_size = Vector2(64, 3)
+		filet.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		page.add_child(filet)
+		page.add_child(UI.texte("Stratégie et tactique · 2041", UI.DOUX, 1.05))
+		var vide := Control.new()
+		vide.custom_minimum_size.y = 14 if get_viewport().get_visible_rect().size.y > 520 else 0
+		page.add_child(vide)
 	var boutons := GridContainer.new()
 	boutons.columns = 2 if get_viewport().get_visible_rect().size.y < 520 else 1
 	page.add_child(boutons)
 	var sauvegardes := Sauvegarde.liste()
 	if en_jeu:
-		_bouton("Reprendre", func() -> void: reprendre.emit(), boutons)
+		_bouton("Reprendre", func() -> void: reprendre.emit(), boutons, "jouer")
 		if not acier:
-			_bouton("Sauvegarder", _sauvegardes.bind(true), boutons)
-			_bouton("Charger", _sauvegardes.bind(false), boutons)
-		_bouton("Réglages", _reglages, boutons)
-		_bouton("Retour au titre", func() -> void: quitter_vers_titre.emit(), boutons)
+			_bouton("Sauvegarder", _sauvegardes.bind(true), boutons, "sauver")
+			_bouton("Charger", _sauvegardes.bind(false), boutons, "ramasser")
+		_bouton("Réglages", _reglages, boutons, "reglages")
+		_bouton("Retour au titre", func() -> void: quitter_vers_titre.emit(), boutons, "quitter")
 	else:
 		if not sauvegardes.is_empty():
-			_bouton("Continuer", func() -> void: charger_partie.emit(sauvegardes[0]["nom"]), boutons)
-		_bouton("Nouvelle partie", _nouvelle, boutons)
+			_bouton("Continuer", func() -> void: charger_partie.emit(sauvegardes[0]["nom"]), boutons, "jouer")
+		_bouton("Nouvelle partie", _nouvelle, boutons, "plus")
 		if not sauvegardes.is_empty():
-			_bouton("Charger", _sauvegardes.bind(false), boutons)
-		_bouton("Réglages", _reglages, boutons)
-		_bouton("Scène de démonstration", func() -> void: demonstration.emit(), boutons)
+			_bouton("Charger", _sauvegardes.bind(false), boutons, "ramasser")
+		_bouton("Réglages", _reglages, boutons, "reglages")
+		_bouton("Scène de démonstration", func() -> void: demonstration.emit(), boutons, "scene")
 		if not OS.has_feature("web") and not OS.has_feature("ios"):
-			_bouton("Quitter", func() -> void: get_tree().quit(), boutons)
+			_bouton("Quitter", func() -> void: Fermeture.fermer(get_tree()), boutons, "quitter")
 
 
 func _fenetre(titre: String, largeur: float = 560.0, hauteur: float = 460.0) -> VBoxContainer:

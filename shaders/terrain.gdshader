@@ -10,6 +10,7 @@ uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
 uniform vec2 dims = vec2(40.0, 40.0);
 uniform float cote = 1.5;
 uniform int dehors = 1;
+uniform int urbain = 0; // 1 : trottoirs et chaussées ; 2 : dalles de béton
 uniform float humide : hint_range(0.0, 1.0) = 0.0;
 uniform float enneige : hint_range(0.0, 1.0) = 0.0;
 uniform float echelles[11];
@@ -30,7 +31,23 @@ int type_en(ivec2 c) {
 
 // Planchers et tôles gardent des bords nets.
 bool dur(int t) {
-	return t == 5 || t == 6;
+	return t == 5 || t == 6 || (urbain == 1 && (t == 9 || t == 4));
+}
+
+// Distance (en mètres) au bord de case le plus proche où le sol passe au type voulu.
+float bord_vers(vec2 p, int voulu) {
+	ivec2 c = ivec2(floor(p + 0.5));
+	vec2 l = fract(p + 0.5);
+	float d = 9.0;
+	if (type_en(c + ivec2(1, 0)) == voulu) { d = min(d, 1.0 - l.x); }
+	if (type_en(c + ivec2(-1, 0)) == voulu) { d = min(d, l.x); }
+	if (type_en(c + ivec2(0, 1)) == voulu) { d = min(d, 1.0 - l.y); }
+	if (type_en(c + ivec2(0, -1)) == voulu) { d = min(d, l.y); }
+	if (type_en(c + ivec2(1, 1)) == voulu) { d = min(d, max(1.0 - l.x, 1.0 - l.y)); }
+	if (type_en(c + ivec2(-1, 1)) == voulu) { d = min(d, max(l.x, 1.0 - l.y)); }
+	if (type_en(c + ivec2(1, -1)) == voulu) { d = min(d, max(1.0 - l.x, l.y)); }
+	if (type_en(c + ivec2(-1, -1)) == voulu) { d = min(d, max(l.x, l.y)); }
+	return d * cote;
 }
 
 // Ronds dans l'eau : un centre par petite case, à des instants différents.
@@ -144,29 +161,71 @@ void fragment() {
 	couleur /= total;
 	normale /= total;
 	orm /= total;
+	if (principal == 7) {
+		// Chair du nid : terne, humide, les veines ne luisent que par endroits.
+		float gris = dot(couleur, vec3(0.3, 0.59, 0.11));
+		float eveil = smoothstep(0.5, 0.75, texture(bruit, pos.xz * 0.05).g);
+		couleur = mix(mix(vec3(gris), couleur, 0.35) * vec3(0.62, 0.50, 0.58), couleur * 0.9, eveil * 0.7);
+		orm.g *= 0.7;
+	}
 	// Grandes nuances pour casser la répétition.
 	couleur *= 0.78 + 0.44 * b.b;
 
 	float rugosite = orm.g;
+	if (urbain > 0 && principal == 9) {
+		// Dalles : joints creusés, ton propre à chaque dalle.
+		float pas = urbain == 1 ? 0.75 : 3.0;
+		vec2 q = pos.xz / pas + vec2(0.5 * floor(pos.z / pas) * (urbain == 1 ? 1.0 : 0.0), 0.0);
+		vec2 dalle = floor(q);
+		vec2 l = (0.5 - abs(fract(q) - 0.5)) * pas;
+		float net = fwidth(pos.x) + fwidth(pos.z);
+		float joint = 1.0 - smoothstep(0.010, 0.022 + net, min(l.x, l.y));
+		float ton = fract(sin(dot(dalle, vec2(12.99, 78.23))) * 43758.5);
+		couleur *= (0.90 + 0.16 * ton) * (1.0 - 0.38 * joint);
+		// Usure et coulures : la répétition se perd.
+		couleur *= 0.72 + 0.5 * smoothstep(0.25, 0.75, texture(bruit, pos.xz * 0.17 + 0.6).g);
+		rugosite = mix(rugosite, 0.95, joint);
+		if (urbain == 1) {
+			// Bordure de granit, puis caniveau sombre côté chaussée.
+			float d = bord_vers(p, 4);
+			float bordure = 1.0 - smoothstep(0.17, 0.18 + net, d);
+			float coupe = 1.0 - smoothstep(0.008, 0.02 + net, abs(fract((pos.x + pos.z) / 1.0) - 0.5));
+			couleur = mix(couleur, vec3(0.36, 0.36, 0.37) * (0.8 + 0.4 * b.r) * (1.0 - 0.4 * coupe), bordure);
+			couleur *= 1.0 - 0.6 * (1.0 - smoothstep(0.015, 0.03 + net, abs(d - 0.18)));
+		}
+	} else if (urbain == 1 && principal == 4) {
+		float d = bord_vers(p, 9);
+		couleur *= 1.0 - 0.45 * (1.0 - smoothstep(0.02, 0.30, d));
+		// Ligne médiane usée.
+		ivec2 c = ivec2(floor(p + 0.5));
+		int marque = c.x < 0 || c.y < 0 || c.x >= int(dims.x) || c.y >= int(dims.y) ? 0
+				: int(texelFetch(carte, c, 0).g * 255.0 + 0.5);
+		if (marque > 0) {
+			vec2 l = marque == 1 ? vec2(pos.x, (fract(p.y + 0.5) - 0.5) * cote) : vec2(pos.z, (fract(p.x + 0.5) - 0.5) * cote);
+			float trait = (1.0 - smoothstep(0.055, 0.07, abs(l.y))) * step(fract(l.x / 3.4), 0.5);
+			trait *= smoothstep(0.30, 0.52, texture(bruit, pos.xz * 0.6).r + 0.12);
+			couleur = mix(couleur, vec3(0.62, 0.61, 0.56), trait * 0.8);
+		}
+	}
 	float metallique = orm.b;
 	float flaque = 0.0;
 	if (humide > 0.0 && !dur(principal) && principal != 2) {
 		float creux = texture(bruit, pos.xz * 0.047 + 0.37).r;
 		flaque = smoothstep(0.56, 0.62, creux) * (principal == 1 ? 0.6 : 1.0);
 		couleur *= mix(1.0, 0.68, humide);
-		rugosite = mix(rugosite, rugosite * 0.45, humide);
+		rugosite = mix(rugosite, rugosite * (principal == 1 ? 0.8 : principal == 10 ? 1.0 : 0.5), humide);
 		couleur *= mix(1.0, 0.45, flaque);
-		rugosite = mix(rugosite, 0.03, flaque);
+		rugosite = mix(rugosite, 0.17, flaque);
 		normale = mix(normale, vec3(0.5, 0.5, 1.0), flaque);
 		if (flaque > 0.05) {
-			normale.xy += ondes(pos.xz, TIME) * 0.22 * flaque;
+			normale.xy += ondes(pos.xz, TIME) * 0.12 * flaque;
 		}
 	}
 
 	ALBEDO = couleur;
-	ROUGHNESS = rugosite;
+	ROUGHNESS = max(rugosite, principal == 8 ? 0.30 : 0.14); // jamais de miroir : la lune éblouirait
 	METALLIC = metallique;
-	SPECULAR = mix(0.5, 0.75, flaque);
+	SPECULAR = mix(0.5, 0.45, flaque);
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.35;
 	NORMAL_MAP = normale;

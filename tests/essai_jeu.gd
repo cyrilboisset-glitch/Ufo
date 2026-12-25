@@ -115,7 +115,7 @@ func _derouler() -> void:
 	_jeu.ecran._regler_vitesse(3)
 	if not await _attendre_bouton("Débarquer", 90.0):
 		print("ÉCHEC : le transport n'arrive pas")
-		quit(1)
+		load("res://scripts/fermeture.gd").fermer(self, 1)
 		return
 	await _photo("07_arrivee")
 	await _presser("Débarquer")
@@ -183,4 +183,4 @@ func _derouler() -> void:
 		_echecs += 1
 		print("ÉCHEC : la partie reprise ne correspond pas")
 	print("essai terminé, échecs : ", _echecs)
-	quit(1 if _echecs else 0)
+	load("res://scripts/fermeture.gd").fermer(self, 1 if _echecs else 0)

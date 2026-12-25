@@ -15,6 +15,7 @@ const Globe := preload("res://jeu/globe.gd")
 const Strategie := preload("res://jeu/strategie.gd")
 const CombatEcran := preload("res://jeu/combat_ecran.gd")
 
+const Fermeture := preload("res://scripts/fermeture.gd")
 const Matieres := preload("res://jeu/matieres.gd")
 const Materiaux := preload("res://scripts/vitrine/materiaux.gd")
 const VITRINE := "res://scenes/vitrine.tscn"
@@ -46,6 +47,7 @@ func _ready() -> void:
 	_choisir_qualite()
 	# Le bouton « retour » d'Android ouvre le menu au lieu de fermer le jeu.
 	get_tree().quit_on_go_back = false
+	get_tree().auto_accept_quit = false
 	audio = Audio.new()
 	add_child(audio)
 	get_window().size_changed.connect(_adapter)
@@ -57,8 +59,8 @@ func _ready() -> void:
 
 func _choisir_qualite() -> void:
 	var niveaux := Qualite.charger()
-	var mobile := OS.has_feature("mobile") or OS.has_feature("web")
 	var rendu := RenderingServer.get_current_rendering_method()
+	var mobile := OS.has_feature("mobile") or OS.has_feature("web") or rendu == "mobile"
 	var disponibles := Qualite.compatibles(niveaux, rendu, mobile)
 	if Options.qualite in disponibles:
 		return
@@ -132,6 +134,8 @@ func titre() -> void:
 	combat = null
 	var fond := Globe.new()
 	_changer(fond)
+	fond.distance = 25.5
+	fond.camera.h_offset = -4.6
 	fond.voir(25.0, 10.0)
 	var tourner := fond.create_tween().set_loops()
 	tourner.tween_method(func(lon: float) -> void: fond.voir(25.0, lon), 10.0, 370.0, 120.0)
@@ -238,6 +242,7 @@ func lancer_mission(mission_id: int, soldats: Array) -> void:
 
 
 func _ecran_combat() -> void:
+	Globe.liberer()
 	var c := CombatEcran.new()
 	_changer(c)
 	c.set_meta("campagne", campagne)
@@ -283,10 +288,12 @@ func _notification(quoi: int) -> void:
 	# Fermeture de la fenêtre ou application mise en arrière-plan : on enregistre.
 	if quoi == NOTIFICATION_WM_CLOSE_REQUEST or quoi == NOTIFICATION_APPLICATION_PAUSED:
 		sauver()
+		if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
+			Fermeture.fermer(get_tree())
 	elif quoi == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and menu.en_jeu:
 			_fermer_menu()
 		elif campagne:
 			ouvrir_pause()
 		else:
-			get_tree().quit()
+			Fermeture.fermer(get_tree())

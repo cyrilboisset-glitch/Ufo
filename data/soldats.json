@@ -12,5 +12,7 @@
     {"nom": "Lieutenant", "xp": 13}, {"nom": "Capitaine", "xp": 21}, {"nom": "Commandant", "xp": 32}
   ],
   "prenoms": ["Aïcha", "Alexis", "Amara", "Anouk", "Bastien", "Camille", "Chen", "Dalia", "Diego", "Elena", "Émile", "Farah", "Gaël", "Hana", "Hugo", "Ilyes", "Inès", "Jonas", "Kofi", "Lana", "Léonie", "Malik", "Mateo", "Maya", "Nadia", "Nils", "Noor", "Olga", "Pablo", "Priya", "Raphaël", "Rin", "Sacha", "Salomé", "Tariq", "Théo", "Victor", "Yara", "Yuki", "Zoé"],
+  "feminins": ["Aïcha", "Amara", "Anouk", "Dalia", "Elena", "Farah", "Hana", "Inès", "Lana", "Léonie", "Maya", "Nadia", "Olga", "Priya", "Salomé", "Yara", "Zoé"],
+  "masculins": ["Bastien", "Chen", "Diego", "Émile", "Gaël", "Hugo", "Ilyes", "Jonas", "Kofi", "Malik", "Mateo", "Nils", "Pablo", "Raphaël", "Tariq", "Théo", "Victor"],
   "noms": ["Abadie", "Berger", "Bianchi", "Cadet", "Da Silva", "Delmas", "Diallo", "Dubois", "Eriksen", "Fabre", "Garnier", "Haddad", "Ivanova", "Jacquet", "Kowalski", "Lacroix", "Lemoine", "Mbeki", "Meunier", "Moreau", "Nakamura", "Navarro", "Okafor", "Perrin", "Petrov", "Rahman", "Renard", "Roche", "Rousseau", "Sato", "Schmitt", "Sorel", "Tanguy", "Traoré", "Vasquez", "Verdier", "Wang", "Weber", "Yilmaz", "Zanetti"]
 }

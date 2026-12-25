@@ -141,6 +141,7 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 
 func appliquer_qualite(niveau_q: Dictionary) -> void:
 	Qualite.appliquer(niveau_q, _env, _soleil, _lampes, _meteo, get_viewport())
+	_env.tonemap_exposure *= float(biome.get("exposition", 1.0))
 	# Le mode Compatibilité brûle les sols enneigés.
 	if combat.e["biome"] in ["village", "fosse"] and RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		_env.tonemap_exposure *= 0.75
@@ -185,10 +186,10 @@ func _creer_ambiance() -> void:
 		_env.sky.sky_material = panorama
 		_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	if nuit:
-		# Nuit lisible : une lumière bleutée uniforme en plus de la lune et du ciel.
-		_env.ambient_light_color = Color(biome["lumiere"]).lerp(Color(0.4, 0.5, 0.75), 0.6).darkened(0.3)
+		# Nuit de cinéma : bleutée mais lisible, la lune dessine les formes.
+		_env.ambient_light_color = Color(biome["nuit_ambiante"])
 		if photo:
-			_env.ambient_light_sky_contribution = 0.45
+			_env.ambient_light_sky_contribution = 0.25
 		else:
 			_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -205,11 +206,22 @@ func _creer_ambiance() -> void:
 	we.environment = _env
 	add_child(we)
 	_soleil.light_color = Color(biome["lumiere"]) if nuit or biome["nom"] == "Désert" else Color(1.0, 0.95, 0.88)
-	_soleil.light_energy = 0.8 if nuit else 1.15
-	_soleil.rotation_degrees = Vector3(-42, -35, 0) if nuit else Vector3(-55, 28, 0)
+	_soleil.light_energy = float(biome["nuit_cle"]) if nuit else 1.5
+	# La lune passe derrière la scène et détache les silhouettes ; le jour, ombres longues.
+	_soleil.rotation_degrees = Vector3(-40, 152, 0) if nuit else (Vector3(-26, 52, 0) if biome["nom"] == "Désert" else Vector3(-48, 34, 0))
+	_soleil.light_angular_distance = 0.6
+	_soleil.light_specular = 0.3 if nuit else 0.7 # sinon les sols mouillés virent au blanc
 	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	_soleil.directional_shadow_max_distance = 90
 	add_child(_soleil)
+	# Appoint sans ombre, du côté de la caméra : les faces sombres gardent leur dessin.
+	var appoint := DirectionalLight3D.new()
+	appoint.light_color = Color(biome["nuit_ambiante"]).lightened(0.35) if nuit else Color(0.72, 0.82, 1.0)
+	appoint.light_energy = float(biome["nuit_appoint"]) if nuit else 0.25
+	appoint.light_specular = 0.15
+	appoint.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	appoint.rotation_degrees = Vector3(-50, 10, 0) if nuit else Vector3(-35, -140, 0)
+	add_child(appoint)
 
 
 func _mat(nom: String) -> Material:
@@ -281,28 +293,31 @@ func _creer_transport() -> void:
 	if cases.is_empty() or combat.e["type"] == "defense":
 		return
 	var carte: Dictionary = combat.e["carte"]
-	var centre := Vector2.ZERO
+	# La soute est toujours au sud de la carte, ouverte vers le nord.
+	var bas := Vector2(cases[0].x, cases[0].y)
+	var haut := bas
 	for p: Vector3i in cases:
-		centre += Vector2(p.x, p.y)
-	centre /= cases.size()
-	var bords := {Vector2(-1, 0): centre.x, Vector2(1, 0): carte["w"] - 1 - centre.x,
-		Vector2(0, -1): centre.y, Vector2(0, 1): carte["h"] - 1 - centre.y}
-	var vers := Vector2(0, 1)
-	for d: Vector2 in bords:
-		if bords[d] < bords[vers]:
-			vers = d
-	if bords[vers] > 3.0:
-		return
-	var p: Vector2 = (centre + vers * (float(bords[vers]) + 2.6)) * C
-	var appareil := Decors.poser(self, "albatros", Vector3(p.x, _terrain.hauteur_dehors(p.x, p.y), p.y),
-		atan2(vers.x, vers.y))
-	appareil.scale = Vector3.ONE * 0.95
-	var lampe := OmniLight3D.new()
-	lampe.light_color = Color(0.45, 0.9, 1.0)
-	lampe.light_energy = 1.6
-	lampe.omni_range = 7.0
-	lampe.position = Vector3(0, 0.9, -2.2)
-	appareil.add_child(lampe)
+		bas = bas.min(Vector2(p.x, p.y))
+		haut = haut.max(Vector2(p.x, p.y))
+	var centre := (bas + haut) / 2.0 * C
+	Decors.poser(self, "navette", Vector3(centre.x, 0, centre.y), PI)
+	for z: float in [-1.2, 1.2]:
+		var lampe := OmniLight3D.new()
+		lampe.light_color = Color(1.0, 0.72, 0.42)
+		lampe.light_energy = 1.5
+		lampe.omni_range = 5.0
+		lampe.position = Vector3(centre.x, 1.9, centre.y + z)
+		add_child(lampe)
+	# Phares et rampe : la sortie se lit tout de suite.
+	var seuil := SpotLight3D.new()
+	seuil.light_color = Color(1.0, 0.86, 0.66)
+	seuil.light_energy = 5.0
+	seuil.spot_range = 13.0
+	seuil.spot_angle = 44.0
+	seuil.position = Vector3(centre.x, 2.4, centre.y - 2.2)
+	seuil.rotation = Vector3(-0.42, 0, 0)
+	seuil.light_volumetric_fog_energy = 0.6
+	add_child(seuil)
 
 
 func _creer_lampes() -> void:
@@ -318,9 +333,10 @@ func _creer_lampes() -> void:
 	for l: Dictionary in combat.e["lampes"]:
 		var lumiere := OmniLight3D.new()
 		lumiere.light_color = couleur
-		lumiere.light_energy = 3.2
+		lumiere.light_energy = 4.2
 		lumiere.light_volumetric_fog_energy = 1.6
-		lumiere.omni_range = l["r"] * C * 1.25
+		lumiere.omni_range = l["r"] * C * 1.5
+		lumiere.omni_attenuation = 1.2
 		lumiere.position = monde(l["p"]) + Vector3(0, 2.8, 0)
 		_etages[l["p"].z].add_child(lumiere)
 		_lampes.append(lumiere)
@@ -353,7 +369,7 @@ func _creer_unite(u: Dictionary) -> void:
 			torche.position = Vector3(0.15, 1.35, -0.45)
 			torche.rotation_degrees.x = -10
 			torche.light_color = Color(0.85, 0.92, 1.0)
-			torche.light_energy = 1.8
+			torche.light_energy = 3.0
 			torche.light_volumetric_fog_energy = 0.25
 			torche.spot_range = 14.0
 			torche.spot_angle = 26
@@ -380,7 +396,7 @@ func _creer_zones() -> void:
 			for p: Vector3i in ensemble:
 				if p.z == z:
 					ici[p] = true
-			Aides.zone(_etages[z], ici, paire[1], 0.06, 0.055, 0.42)
+			Aides.zone(_etages[z], ici, Color(paire[1], 0.55), 0.0, 0.055, 0.2)
 		var milieu := centre / cases.size()
 		reperes.append({"p": milieu + Vector3(0, 0.15, 0), "z": roundi(milieu.y / H), "texte": paire[2],
 			"couleur": Color(paire[1], 1.0)})
@@ -404,7 +420,7 @@ func _creer_brume() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://jeu/brume.gdshader")
 	_brume_image = Image.create(carte["w"], carte["h"] * carte["n"], false, Image.FORMAT_R8)
-	_brume_image.fill(Color(0.72, 0, 0))
+	_brume_image.fill(Color(1, 0, 0))
 	_brume_texture = ImageTexture.create_from_image(_brume_image)
 	m.set_shader_parameter("carte", _brume_texture)
 	m.set_shader_parameter("dims", Vector2(carte["w"], carte["h"]))
@@ -497,7 +513,7 @@ func maj_visibilite() -> void:
 	for k in _vu.size():
 		if _vu[k]:
 			_explore[k] = 1
-		_brume_image.set_pixel(k % w, k / w, Color(0.0 if _vu[k] else (0.28 if _explore[k] else 0.56), 0, 0))
+		_brume_image.set_pixel(k % w, k / w, Color(0.0 if _vu[k] else (0.5 if _explore[k] else 1.0), 0, 0))
 	_brume_texture.update(_brume_image)
 
 
@@ -676,8 +692,8 @@ func montrer_portee(zone: Dictionary, pa: int, reserve: int, _occupees: Dictiona
 			proches[p] = true
 	if toutes.size() < 2:
 		return
-	Aides.zone(_surlignage, _sans_trous(proches), Color(1.0, 0.66, 0.22, 0.75), 0.03, 0.07, 0.22)
-	Aides.zone(_surlignage, _sans_trous(toutes), Color(0.28, 0.62, 1.0, 0.6), 0.0, 0.065, 0.22)
+	Aides.zone(_surlignage, _sans_trous(proches), Color(1.0, 0.70, 0.30, 0.85), 0.0, 0.07, 0.3)
+	Aides.zone(_surlignage, _sans_trous(toutes), Color(0.45, 0.78, 1.0, 0.5), 0.0, 0.065, 0.3)
 
 
 func _sans_trous(cases: Dictionary) -> Dictionary:
@@ -826,6 +842,14 @@ func _un(ev: Dictionary, annonce: Callable) -> void:
 						Vector3(_hasard.randf_range(-3, 3), _hasard.randf_range(1, 5), _hasard.randf_range(-3, 3)), 6.0)
 				Effets.gerbe(self, monde(ev["p"]) + Vector3(0, 1.0, 0), Color(0.6, 0.55, 0.5, 0.6), 14, 2.5, 1.0, 0.7, false, -2.0)
 			_construire_case(ev["p"])
+			# Une voiture ou un conteneur couvre plusieurs cases : ses voisines se redessinent.
+			if detruit == Carte.Obj.GROS:
+				for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]:
+					for k in range(1, 4):
+						var q: Vector3i = ev["p"] + d * k
+						if not Carte.dans(combat.e["carte"], q) or Carte.objet(combat.e["carte"], q) != Carte.Obj.GROS:
+							break
+						_construire_case(q)
 		"tir":
 			await _jouer_tir(ev, u, perso)
 		"degats":
@@ -1227,6 +1251,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			var p := case_sous(event.position)
 			if p != _survol:
 				_survol = p
+				for u: Dictionary in combat.e["unites"]:
+					if _etiquettes.has(u["id"]):
+						_etiquettes[u["id"]]["survol"] = u["p"] == p
 				case_survolee.emit(p)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:

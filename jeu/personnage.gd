@@ -5,23 +5,22 @@ extends Node3D
 
 const Matieres := preload("res://jeu/matieres.gd")
 const ALIEN_SHADER := preload("res://jeu/alien.gdshader")
-const VOILE_SHADER := preload("res://jeu/voile.gdshader")
 
 const AMBRE := Color(1.0, 0.65, 0.28)
 const PEAUX := [Color(0.90, 0.70, 0.57), Color(0.80, 0.58, 0.43), Color(0.62, 0.42, 0.30), Color(0.38, 0.24, 0.16),
 	Color(0.94, 0.76, 0.63), Color(0.50, 0.32, 0.21)]
 const CHEVEUX := [Color(0.04, 0.03, 0.025), Color(0.16, 0.09, 0.045), Color(0.36, 0.22, 0.10), Color(0.62, 0.45, 0.22),
 	Color(0.30, 0.10, 0.04), Color(0.45, 0.43, 0.42)]
-## espèce : [peau, lueur, chitine, hauteur de l'étiquette, flotte]
+## espèce : [lueur, hauteur de l'étiquette, flotte, force de la lueur]
 const ESPECES := {
-	"sondeur": [Color(0.16, 0.42, 0.40), Color(0.2, 1.0, 0.85), Color(0.07, 0.13, 0.15), 2.05, true],
-	"arpenteur": [Color(0.12, 0.30, 0.42), Color(0.15, 0.9, 1.0), Color(0.05, 0.09, 0.16), 2.35, false],
-	"carapace": [Color(0.16, 0.14, 0.30), Color(0.45, 0.35, 1.0), Color(0.11, 0.09, 0.19), 2.3, false],
-	"echo": [Color(0.34, 0.22, 0.50), Color(0.75, 0.45, 1.0), Color(0.14, 0.08, 0.24), 2.65, false],
-	"ravisseur": [Color(0.32, 0.09, 0.26), Color(1.0, 0.25, 0.7), Color(0.13, 0.03, 0.10), 2.2, false],
-	"essaim": [Color(0.35, 0.50, 0.10), Color(0.7, 1.0, 0.1), Color(0.10, 0.14, 0.03), 2.0, true],
-	"choeur": [Color(0.55, 0.58, 0.72), Color(0.7, 0.8, 1.0), Color(0.16, 0.17, 0.26), 2.45, true],
-	"architecte": [Color(0.20, 0.05, 0.30), Color(0.85, 0.3, 1.0), Color(0.08, 0.03, 0.13), 3.25, true],
+	"sondeur": [Color(0.10, 0.95, 0.72), 2.05, true, 2.4],
+	"arpenteur": [Color(0.08, 0.72, 1.0), 2.45, false, 2.6],
+	"carapace": [Color(0.32, 0.22, 1.0), 2.25, false, 3.0],
+	"echo": [Color(0.58, 0.24, 1.0), 2.85, false, 2.8],
+	"ravisseur": [Color(1.0, 0.10, 0.45), 2.2, false, 2.4],
+	"essaim": [Color(0.55, 1.0, 0.06), 2.0, true, 3.0],
+	"choeur": [Color(0.35, 0.60, 1.0), 2.6, true, 2.4],
+	"architecte": [Color(0.72, 0.14, 1.0), 3.3, true, 2.8],
 }
 ## arme : [tenue, longueur jusqu'à la bouche, poignet gauche dans le repère de l'arme]
 const ARMES := {
@@ -34,6 +33,10 @@ const ARMES := {
 	"resonance": ["fusil", 0.73, Vector3(-0.058, 0.0, -0.26)],
 }
 const COTES := ["D", "G"]
+## Modèles de tête et teints possibles, par sexe.
+const TETES := {"h": [["tete_h1", [0, 1, 4]], ["tete_h2", [2, 3, 5]], ["tete_h3", [0, 1, 4]]],
+	"f": [["tete_f1", [0, 1, 4]], ["tete_f2", [2, 3, 5]], ["tete_f3", [0, 1, 4]]]}
+const LISERE := 0.22
 
 static var _matieres := {}
 
@@ -43,6 +46,8 @@ var etat := "repos"
 var accroupi := false
 var hauteur_tete := 2.05
 var arme := ""
+var _armure := ""
+var _longs := false
 var bouche := Node3D.new() # d'où partent les tirs
 
 var _corps := Node3D.new()
@@ -53,6 +58,8 @@ var _local: Array[Transform3D] = []
 var _ordre: Array[int] = []
 var _parents: Array[int] = []
 var _roles: Array = [] # [rôle, côté ou rang]
+var _bras_ballants := {} # côté -> [poignet, orientation de la main] bras le long du corps
+var _poles := {} # côté -> direction du coude au repos
 var _arme_noeud: Node3D
 var _peaux: Array[ShaderMaterial] = []
 var _halo: OmniLight3D
@@ -83,52 +90,72 @@ func _init() -> void:
 
 # --- Construction ---------------------------------------------------------------
 
-func creer_humain(tenue: Color, plaques: Color, visiere: Color, civil: bool, armure: String,
+## Les couleurs habillent les civils ; les soldats ont celles de leur armure.
+func creer_humain(haut: Color, bas: Color, _visiere: Color, civil: bool, armure: String,
 		graine: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = graine * 2654435761 + 11
 	if civil:
 		camp = 2
-	_charger("civil" if civil else "soldat_" + (armure if armure != "" else "treillis"))
-	var peau: Color = PEAUX[rng.randi() % PEAUX.size()]
-	var cheveux: Color = CHEVEUX[rng.randi() % CHEVEUX.size()]
-	var etoffe := "tissu" if civil else "camo"
-	var couleurs := {
-		"tenue": _mat(tenue.lightened(0.08), 0.92, 0.0, 0.25, etoffe, 0.75 if civil else 0.9),
-		"tenue2": _mat(tenue.darkened(0.4), 0.92, 0.0, 0.2, "tissu", 0.45),
-		"armure": _mat(plaques.lightened(0.05), 0.5, 0.5, 0.45, "armure", 0.55),
-		"armure2": _mat(plaques.lightened(0.26), 0.38, 0.65, 0.45, "armure", 0.45),
-		"sombre": _mat(Color(0.055, 0.06, 0.072), 0.55, 0.35, 0.3, "armure", 0.3),
-		"sangle": _mat(tenue.lerp(plaques, 0.4).darkened(0.2), 0.95, 0.0, 0.2, "tissu", 0.3),
-		"gant": _mat(Color(0.065, 0.065, 0.072), 0.65, 0.05, 0.25, "tissu", 0.2),
-		"botte": _mat(Color(0.11, 0.082, 0.058), 0.6, 0.0, 0.25, "tissu", 0.3),
-		"semelle": _mat(Color(0.022, 0.022, 0.024), 0.95, 0.0, 0.0),
-		"metal": _mat(Color(0.55, 0.56, 0.6), 0.28, 0.9, 0.2),
-		"peau": _mat(peau, 0.55, 0.0, 0.3),
-		"levre": _mat(peau.lerp(Color(0.55, 0.2, 0.18), 0.4), 0.45, 0.0, 0.2),
-		"oeil_blanc": _mat(Color(0.72, 0.72, 0.74), 0.15, 0.0, 0.0),
-		"oeil": _mat(Color(0.03, 0.022, 0.018), 0.1, 0.0, 0.0),
-		"cheveux": _mat(cheveux, 0.7, 0.0, 0.3),
-		"visiere": _mat(Color(0.03, 0.05, 0.075), 0.04, 0.95, 0.4),
-		"lumiere": _lueur(visiere, 2.4),
-	}
+	var sexe := "f" if graine % 2 == 1 else "h"
+	_armure = "civil" if civil else (armure if armure != "" else "treillis")
+	_charger(("civil_" if civil else "soldat_" + _armure + "_") + sexe)
+	var tete: Array = TETES[sexe][rng.randi() % 3]
+	_poser_tete(tete[0])
+	var peau: Color = PEAUX[tete[1][rng.randi() % 3]].lightened(0.02)
+	var brun: bool = tete[0].right(1) != "1"
+	var cheveux: Color = CHEVEUX[rng.randi() % (2 if brun else CHEVEUX.size())]
+	_longs = rng.randf() < (0.6 if sexe == "f" else 0.0)
 	for m: MeshInstance3D in _maillages():
 		for s in m.mesh.get_surface_count():
-			m.set_surface_override_material(s, couleurs.get((m.mesh as ArrayMesh).surface_get_name(s), couleurs["sombre"]))
-	if civil:
-		var long_ := rng.randf() < 0.45
-		_montrer("cheveux_courts", not long_)
-		_montrer("cheveux_longs", long_)
-	else:
-		_montrer("cheveux", armure == "treillis")
+			var nom := (m.mesh as ArrayMesh).surface_get_name(s)
+			if nom == "lumiere":
+				m.set_surface_override_material(s, _lueur(AMBRE, 2.2))
+				continue
+			var teinte := Color.WHITE
+			match String(m.get_meta("role", m.name)):
+				"peau":
+					teinte = peau
+				"cheveux_courts", "cheveux_longs":
+					teinte = cheveux.lightened(0.08)
+				"haut":
+					teinte = haut.lightened(0.15)
+				"bas":
+					teinte = bas.lightened(0.1)
+			m.set_surface_override_material(s, Matieres.atlas(nom, teinte, LISERE))
+	_coiffer(civil)
+	if not civil:
 		equiper("fusil")
 	_initialiser()
 
 
+## La tête est un modèle à part, monté sur le même squelette.
+func _poser_tete(nom: String) -> void:
+	var tete: Node3D = load("res://modeles/%s.scn" % nom).instantiate()
+	for m: MeshInstance3D in tete.find_children("*", "MeshInstance3D", true, false):
+		m.get_parent().remove_child(m)
+		m.owner = null
+		# Le corps a parfois déjà une pièce « peau » (mains) : Godot renommerait celle-ci.
+		m.set_meta("role", String(m.name))
+		_sq.add_child(m)
+		m.skeleton = NodePath("..")
+	tete.free()
+
+
+## Casque ou chevelure. Sous un casque fermé, la tête n'est pas dessinée.
+func _coiffer(nue: bool) -> void:
+	var ferme := not nue and _armure != "treillis"
+	_montrer("casque", not nue)
+	_montrer("lueur_casque", not nue)
+	_montrer("peau", not ferme or _armure == "civil")
+	_montrer("yeux", not ferme)
+	_montrer("cheveux_courts", nue and not _longs)
+	_montrer("cheveux_longs", nue and _longs)
+
+
 ## Tête nue : pour le personnel de la base et les portraits.
 func retirer_casque() -> void:
-	_montrer("casque", false)
-	_montrer("cheveux", true)
+	_coiffer(true)
 
 
 ## Soldat hors service : sans arme ni casque, les bras le long du corps.
@@ -143,6 +170,7 @@ func au_repos() -> void:
 	camp = 2
 	retirer_casque()
 	_montrer("sac", false)
+	_montrer("lueur_sac", false)
 	_initialiser()
 
 
@@ -157,9 +185,9 @@ func equiper(nom: String) -> void:
 	_arme_noeud = load("res://modeles/%s.scn" % arme).instantiate()
 	_sq.add_child(_arme_noeud)
 	var couleurs := {
-		"arme": _mat(Color(0.085, 0.095, 0.115), 0.4, 0.8, 0.35, "armure", 0.3),
-		"arme2": _mat(Color(0.19, 0.22, 0.27), 0.45, 0.65, 0.35, "armure", 0.25),
-		"poignee": _mat(Color(0.05, 0.05, 0.055), 0.8, 0.1, 0.25),
+		"arme": _mat(Color(0.125, 0.135, 0.155), 0.45, 0.55, 0.35, "armure", 0.3),
+		"arme2": _mat(Color(0.27, 0.30, 0.34), 0.5, 0.4, 0.35, "armure", 0.25),
+		"poignee": _mat(Color(0.085, 0.083, 0.08), 0.8, 0.0, 0.25),
 		"laiton": _mat(Color(0.8, 0.6, 0.22), 0.3, 0.9, 0.2),
 		"peinture": _mat(Color(0.2, 0.26, 0.17), 0.55, 0.3, 0.3),
 		"alliage": _mat(Color(0.55, 0.5, 0.68), 0.22, 0.9, 0.5),
@@ -182,34 +210,24 @@ func creer_alien(nom: String) -> void:
 	camp = 1
 	espece = nom
 	var fiche: Array = ESPECES[nom]
-	hauteur_tete = fiche[3]
-	_flotte = fiche[4]
-	var peau := _chair(fiche[0], fiche[1], 0.55, 0.3, 0.05, 1.0)
-	var plaque := _chair(fiche[2], fiche[1], 0.28, 0.22, 0.6, 0.15)
-	var os_ := _chair(Color(0.62, 0.6, 0.66).lerp(fiche[1], 0.15), fiche[1], 0.12, 0.35, 0.1, 0.0)
-	var voile := ShaderMaterial.new()
-	voile.shader = VOILE_SHADER
-	voile.set_shader_parameter("couleur", Color((fiche[0] as Color).lightened(0.2), 0.5))
-	voile.set_shader_parameter("lueur", fiche[1])
-	voile.set_shader_parameter("bruit", Matieres.texture("bruit"))
-	_peaux.append(voile)
-	var matieres := {"peau": peau, "plaque": plaque, "os": os_, "voile": voile,
-		"coeur": _lueur(fiche[1], 3.2), "yeux": _lueur(Color(1.0, 0.42, 0.24), 4.5)}
+	hauteur_tete = fiche[1]
+	_flotte = fiche[2]
 	if nom == "essaim":
-		_creer_essaim(matieres)
+		_creer_essaim(_chair("m_insecte", fiche[0], 3.0))
 	else:
 		_charger(nom)
+		var chair := _chair("m_" + nom, fiche[0], fiche[3])
 		for m: MeshInstance3D in _maillages():
 			for s in m.mesh.get_surface_count():
-				m.set_surface_override_material(s, matieres.get((m.mesh as ArrayMesh).surface_get_name(s), peau))
+				m.set_surface_override_material(s, chair)
 		if nom in ["arpenteur", "echo", "architecte"]:
 			_sq.add_child(bouche)
 	if bouche.get_parent() == null:
 		add_child(bouche)
 		bouche.position = Vector3(0, 1.45, -0.45)
 	_halo = OmniLight3D.new()
-	_halo.light_color = fiche[1]
-	_halo.light_energy = 0.7
+	_halo.light_color = fiche[0]
+	_halo.light_energy = 0.25
 	_halo.omni_range = 3.2
 	_halo.light_volumetric_fog_energy = 0.15
 	_halo.position = Vector3(0, 1.4, -0.3)
@@ -217,21 +235,21 @@ func creer_alien(nom: String) -> void:
 	_initialiser()
 
 
-func _creer_essaim(matieres: Dictionary) -> void:
+func _creer_essaim(chair: ShaderMaterial) -> void:
 	var modele: Node3D = load("res://modeles/insecte.scn").instantiate()
 	var sources := modele.find_children("*", "MeshInstance3D", true, false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	for i in 46:
+	for i in 56:
 		var porteur := Node3D.new()
 		_corps.add_child(porteur)
 		for source: MeshInstance3D in sources:
 			var m := MeshInstance3D.new()
 			m.mesh = source.mesh
 			for s in m.mesh.get_surface_count():
-				m.set_surface_override_material(s, matieres.get((m.mesh as ArrayMesh).surface_get_name(s), matieres["peau"]))
+				m.set_surface_override_material(s, chair)
 			porteur.add_child(m)
-		porteur.scale = Vector3.ONE * rng.randf_range(0.8, 1.7)
+		porteur.scale = Vector3.ONE * rng.randf_range(0.5, 1.0)
 		var p := Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.35, 1.8), rng.randf_range(-0.6, 0.6))
 		_nuee.append([porteur, p, rng.randf_range(2.0, 6.0), rng.randf() * TAU])
 	modele.free()
@@ -264,6 +282,7 @@ func _charger(nom: String) -> void:
 		elif os_.length() == 5 and os_.begins_with("tete"):
 			role = ["visage", os_.right(1)]
 		_roles[i] = role
+	_mesurer_bras()
 	# Les parents d'abord.
 	_ordre.clear()
 	while _ordre.size() < n:
@@ -272,13 +291,41 @@ func _charger(nom: String) -> void:
 				_ordre.append(i)
 
 
+## Les modèles sont dessinés bras écartés : on calcule la pose bras le long du corps,
+## doigts vers le bas et pouce devant, qui sert de référence aux gestes.
+func _mesurer_bras() -> void:
+	for k: String in COTES:
+		var i := _sq.find_bone("bras" + k)
+		if i < 0:
+			continue
+		var s := 1.0 if k == "D" else -1.0
+		var epaule := _repos[i].origin
+		var coude := _repos[_sq.find_bone("avant" + k)].origin
+		var main := _repos[_sq.find_bone("main" + k)]
+		var axe := (main.origin - epaule).normalized()
+		if axe.dot(Vector3.DOWN) > 0.93:
+			_bras_ballants[k] = [main.origin, main.basis]
+			_poles[k] = Vector3(0, 0, 1)
+			continue
+		var ecart := coude - epaule
+		ecart -= axe * ecart.dot(axe)
+		_poles[k] = ecart.normalized()
+		var longueur := epaule.distance_to(coude) + coude.distance_to(main.origin)
+		var doigts := main.basis.y.normalized()
+		var pouce := Vector3(-0.38 * s, 0.43, -0.82)
+		pouce = (pouce - doigts * pouce.dot(doigts)).normalized()
+		var depart := Basis(doigts.cross(pouce), doigts, pouce)
+		var arrivee := Basis(Vector3.DOWN.cross(Vector3.FORWARD), Vector3.DOWN, Vector3.FORWARD)
+		_bras_ballants[k] = [epaule + Vector3(0.075 * s, -longueur * 0.965, -0.03), arrivee * depart.inverse() * main.basis]
+
+
 func _maillages() -> Array:
 	return _modele.find_children("*", "MeshInstance3D", true, false)
 
 
 func _montrer(nom: String, visible_: bool) -> void:
 	for m: MeshInstance3D in _maillages():
-		if m.name == nom:
+		if String(m.get_meta("role", m.name)) == nom:
 			m.visible = visible_
 
 
@@ -320,15 +367,14 @@ static func _lueur(couleur: Color, energie: float) -> StandardMaterial3D:
 
 
 ## Peau d'Arrivant, propre à chaque individu pour pouvoir le dissoudre seul.
-func _chair(couleur: Color, lueur: Color, eclat: float, rugosite: float, metal: float, veines: float) -> ShaderMaterial:
+func _chair(nom: String, lueur: Color, eclat: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = ALIEN_SHADER
-	m.set_shader_parameter("couleur", couleur)
+	m.set_shader_parameter("couleurs", Matieres.texture(nom + "_a"))
+	m.set_shader_parameter("relief", Matieres.texture(nom + "_n"))
+	m.set_shader_parameter("surface", Matieres.texture(nom + "_o"))
 	m.set_shader_parameter("lueur", lueur)
 	m.set_shader_parameter("eclat", eclat)
-	m.set_shader_parameter("rugosite", rugosite)
-	m.set_shader_parameter("metal", metal)
-	m.set_shader_parameter("veines", veines)
 	m.set_shader_parameter("bruit", Matieres.texture("bruit"))
 	_peaux.append(m)
 	return m
@@ -406,6 +452,8 @@ func _cibles() -> Dictionary:
 	for k: String in COTES:
 		var s := 1.0 if k == "D" else -1.0
 		var cheville := _os("pied" + k)
+		if humain:
+			cheville.x *= 0.62 # les modèles ont les jambes écartées
 		var p := cheville + Vector3(0.012 * s, 0, 0.05 if s > 0 else -0.07)
 		if bas:
 			p = cheville + (Vector3(0.05, 0.05, 0.34) if s > 0 else Vector3(-0.03, 0, -0.27))
@@ -414,7 +462,7 @@ func _cibles() -> Dictionary:
 			var pas := (0.40 if etat == "course" else 0.29) * grand * (0.7 if bas else 1.0)
 			p = cheville + Vector3(0, maxf(0.0, cos(ph)) * (0.20 if etat == "course" else 0.12) * grand, -sin(ph) * pas)
 		c["pieds"][k] = p
-		var repos_main := _os("main" + k)
+		var repos_main: Vector3 = _bras_ballants[k][0] if _bras_ballants.has(k) else _os("main" + k)
 		var m := repos_main + Vector3(0.01 * s, 0.01 + sin(_temps * 1.6 + s) * 0.008, -0.02 if humain else -0.08)
 		if marche:
 			m += Vector3(0, 0.05, -sin(phase + (PI if s > 0 else 0.0)) * (0.24 if etat == "course" else 0.16) * grand)
@@ -440,8 +488,8 @@ func _cibles() -> Dictionary:
 	if etat == "soin":
 		c["h"] = -0.47
 		c["penche"] = -0.35
-		c["pieds"]["D"] = _os("piedD") + Vector3(0.05, 0.09, 0.42)
-		c["pieds"]["G"] = _os("piedG") + Vector3(-0.02, 0, -0.22)
+		c["pieds"]["D"] = _os("piedD") * Vector3(0.65, 1, 1) + Vector3(0.05, 0.09, 0.42)
+		c["pieds"]["G"] = _os("piedG") * Vector3(0.65, 1, 1) + Vector3(-0.02, 0, -0.22)
 		for k: String in COTES:
 			var s := 1.0 if k == "D" else -1.0
 			c["mains"][k] = Vector3(0.11 * s, 0.55 + sin(_temps * 9.0 + s) * 0.03, -0.46)
@@ -453,8 +501,8 @@ func _cibles() -> Dictionary:
 		c["penche"] = 0.12
 		c["tete"] = Vector3(0.1, 0.55, 0)
 		c["prise"] = 0.0
-		c["pieds"]["D"] = _os("piedD") + Vector3(0.14, 0.04, -0.08)
-		c["pieds"]["G"] = _os("piedG") + Vector3(-0.08, 0.02, -0.30)
+		c["pieds"]["D"] = _os("piedD") * Vector3(0.65, 1, 1) + Vector3(0.14, 0.04, -0.08)
+		c["pieds"]["G"] = _os("piedG") * Vector3(0.65, 1, 1) + Vector3(-0.08, 0.02, -0.30)
 		c["mains"]["D"] = _os("brasD") + Vector3(0.46, -0.22, 0.04)
 		c["mains"]["G"] = _os("brasG") + Vector3(-0.42, 0.16, 0.02)
 	return c
@@ -466,6 +514,7 @@ func _cibles_armes(c: Dictionary, marche: bool, bas: bool, phase: float) -> void
 	var o := Vector3(0.085, 1.19, -0.225)
 	var angles := Vector3(-0.5, 0.72, 0)
 	c["prise"] = 1.0
+	var carrure := _os("brasD").y - 1.457
 	if tenue == "poing":
 		o = Vector3(0.20, 1.14, -0.20)
 		angles = Vector3(-0.75, 0.25, 0)
@@ -489,6 +538,7 @@ func _cibles_armes(c: Dictionary, marche: bool, bas: bool, phase: float) -> void
 		o = Vector3(0.05, 1.25, -0.30)
 		angles = Vector3(0.28, 0.75, -0.55)
 		c["tete"] = Vector3(-0.35, 0.1, 0)
+	o.y += carrure
 	var b := Basis.from_euler(angles)
 	c["tenue"] = Transform3D(b, o)
 	c["poignets"]["D"] = b * Basis(Vector3.RIGHT, 1.35)
@@ -611,17 +661,18 @@ func _resoudre() -> void:
 					if cote == "G" and fiche[0] == "poing" and etat != "tir":
 						poids = 0.0
 					cible = cible.lerp(arme_t * prise, poids)
-				membres["bras" + cote] = _deux_os(i, t.origin, cible, Vector3(0.75 * s, -0.55, 0.45), Vector3(0, 0, 1),
+				membres["bras" + cote] = _deux_os(i, t.origin, cible, Vector3(0.75 * s, -0.55, 0.45), _poles.get(cote, Vector3(0, 0, 1)),
 					avant, main)
 				t.basis = membres["bras" + cote][0]
 			"avant":
 				t.basis = membres["bras" + cote][1]
 			"main":
 				var voulu: Basis = _poignets[cote]
+				var main_repos: Basis = _bras_ballants[cote][1] if _bras_ballants.has(cote) else _repos[i].basis
 				if camp == 0 and _prise > 0.001:
-					t.basis = t.basis.orthonormalized().slerp((voulu * _repos[i].basis).orthonormalized(), _prise)
+					t.basis = t.basis.orthonormalized().slerp((voulu * main_repos).orthonormalized(), _prise)
 				elif not voulu.is_equal_approx(Basis.IDENTITY):
-					t.basis = voulu * _repos[i].basis
+					t.basis = voulu * main_repos
 			"cuisse":
 				var tibia := _sq.find_bone("tibia" + cote)
 				var pied := _sq.find_bone("pied" + cote)
@@ -640,8 +691,8 @@ func _resoudre() -> void:
 				var n: PackedStringArray = cote.split("_")
 				var a := float(n[0])
 				var k := float(n[1])
-				var ampleur := 0.10 + k * 0.09
-				var recul := 0.35 if etat in ["marche", "course"] else 0.0
+				var ampleur := 0.07 + k * 0.045
+				var recul := 0.20 if etat in ["marche", "course"] else 0.0
 				t.basis = Basis.from_euler(Vector3(sin(_temps * 2.6 + a * 1.7 - k * 0.9) * ampleur + recul, 0,
 					cos(_temps * 2.1 + a * 2.3 - k * 0.8) * ampleur)) * t.basis
 			"col":
@@ -699,7 +750,7 @@ func _process(delta: float) -> void:
 		if sens.length_squared() > 0.000001:
 			porteur.rotation.y = atan2(-sens.x, -sens.z)
 	if _halo and etat != "mort":
-		_halo.light_energy = 0.6 + 0.4 * sin(_temps * 2.4)
+		_halo.light_energy = 0.22 + 0.10 * sin(_temps * 1.9)
 
 	var chute := Vector3.ZERO
 	var sol := 0.0

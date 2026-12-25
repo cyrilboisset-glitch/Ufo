@@ -78,14 +78,17 @@ func _creer_interface() -> void:
 	page.add_child(haut)
 	var h := UI.ligne(haut)
 	h.add_theme_constant_override("separation", 14)
+	h.add_child(UI.image("globe", UI.CYAN, 20))
 	h.add_child(_date)
+	h.add_child(VSeparator.new())
+	h.add_child(UI.image("argent", UI.AMBRE, 20))
 	_argent.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_argent.clip_text = true
 	h.add_child(_argent)
-	var noms := ["❚❚", "▶", "▶▶", "▶▶▶"]
+	var icones := ["pause", "vitesse1", "vitesse2", "vitesse3"]
 	var aides := ["Pause", "1 heure par seconde", "6 heures par seconde", "1 jour par seconde"]
 	for i in 4:
-		var b := UI.bouton(noms[i], _regler_vitesse.bind(i), h, aides[i])
+		var b := UI.bouton("", _regler_vitesse.bind(i), h, aides[i], icones[i])
 		b.toggle_mode = true
 		_temps.append(b)
 
@@ -116,15 +119,21 @@ func _maj_onglets() -> void:
 		if _en_base:
 			_montrer_globe()
 		else:
-			_montrer_base(), _onglets)
-	UI.bouton("Alertes (%d)" % urgences, _fenetre_missions, _onglets)
-	UI.bouton("Soldats", _fenetre_soldats, _onglets)
+			_montrer_base(), _onglets, "", "globe" if _en_base else "base")
+	var alertes := UI.bouton("Alertes (%d)" % urgences, _fenetre_missions, _onglets, "", "alerte")
+	if urgences > 0:
+		alertes.add_theme_color_override("icon_normal_color", UI.AMBRE)
+	UI.bouton("Soldats", _fenetre_soldats, _onglets, "", "soldats")
 	UI.bouton("Recherche" + (" !" if campagne.s["recherche"]["choix"] == "" and not campagne.recherches_disponibles().is_empty() else ""),
-		_fenetre_recherche, _onglets)
-	UI.bouton("Fabrication", _fenetre_fabrication, _onglets)
-	UI.bouton("Régions", _fenetre_regions, _onglets)
-	UI.bouton("Encyclopédie", _fenetre_encyclopedie, _onglets)
-	UI.bouton("Menu", func() -> void: menu_demande.emit(), _onglets)
+		_fenetre_recherche, _onglets, "", "recherche")
+	UI.bouton("Fabrication", _fenetre_fabrication, _onglets, "", "fabrication")
+	UI.bouton("Régions", _fenetre_regions, _onglets, "", "regions")
+	UI.bouton("Encyclopédie", _fenetre_encyclopedie, _onglets, "", "encyclopedie")
+	UI.bouton("Menu", func() -> void: menu_demande.emit(), _onglets, "", "menu")
+	# Écran bas (téléphone) : une seule rangée d'onglets, pour laisser voir le globe et la base.
+	if get_viewport().get_visible_rect().size.y < 520:
+		for b: Button in _onglets.get_children():
+			UI.compacter(b, Vector2(80, 54))
 
 
 func _maj_haut() -> void:
@@ -484,9 +493,9 @@ func _fenetre_soldat(id: int, retour_mission: int) -> void:
 	_fenetre_vivante("Fiche", func(c: VBoxContainer) -> void:
 		var f: Dictionary = campagne.soldat(id)
 		if retour_mission >= 0:
-			UI.bouton("◀ Retour à la préparation", _fenetre_preparation.bind(retour_mission), c)
+			UI.bouton("Retour à la préparation", _fenetre_preparation.bind(retour_mission), c, "", "retour")
 		else:
-			UI.bouton("◀ Retour à la liste", _fenetre_soldats, c)
+			UI.bouton("Retour à la liste", _fenetre_soldats, c, "", "retour")
 		var haut := UI.ligne(c)
 		haut.add_child(Portrait.new(f["visage"], 84))
 		var droite := UI.colonne(haut)

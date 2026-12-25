@@ -154,4 +154,4 @@ func _derouler() -> void:
 	_verifier(_bouton("Nouvelle partie") != null, "retour au titre")
 	await _photo("s15_titre")
 	print("essai terminé, échecs : ", _echecs)
-	quit(1 if _echecs else 0)
+	load("res://scripts/fermeture.gd").fermer(self, 1 if _echecs else 0)

@@ -136,7 +136,9 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 			else:
 				_mur(n, carte, p, style[0] if biome in ["nid", "fosse"] else "blindage", enneige)
 		Carte.Obj.COQUE:
-			_mur(n, carte, p, "coque", false)
+			# Les flancs du transport viennent avec son modèle, posé par la vue.
+			if p.y < carte["h"] - 10 or p.x / 10 != carte["w"] / 20:
+				_mur(n, carte, p, "coque", false)
 		Carte.Obj.FENETRE:
 			var allumee := nuit and biome in ["village", "ville"] and rng.randf() < 0.4
 			poser(n, "fenetre_" + style[0], Vector3.ZERO, _axe(carte, p), 1.0, {"vitre": "fenetre_allumee"} if allumee else {})
@@ -158,25 +160,15 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 			if o == Carte.Obj.PORTE_OUVERTE:
 				battant.rotation.y = PI / 2.0
 		Carte.Obj.CAISSE:
-			var metal := rng.randf() < (0.75 if biome in ["base", "industriel", "nid", "fosse"] else 0.2)
-			poser(n, "barils" if metal else "pile_caisses", Vector3.ZERO, quart + rng.randf_range(-0.22, 0.22),
-				rng.randf_range(0.95, 1.08))
+			var tirage := rng.randf()
+			var modele := "pile_caisses"
+			if tirage < (0.45 if biome in ["base", "industriel", "nid", "fosse"] else 0.15):
+				modele = "barils"
+			elif tirage < (0.9 if biome in ["base", "nid", "fosse"] else 0.6):
+				modele = "caisses_mili"
+			poser(n, modele, Vector3.ZERO, quart + rng.randf_range(-0.22, 0.22), rng.randf_range(0.95, 1.06))
 		Carte.Obj.GROS:
-			match biome:
-				"ville":
-					poser(n, "voiture", Vector3.ZERO, quart, 1.02,
-						{"carrosserie": AUTOS[rng.randi() % AUTOS.size()]})
-				"industriel":
-					poser(n, "conteneur", Vector3.ZERO, quart,
-						1.0, {"carrosserie": CARROSSERIES[rng.randi() % CARROSSERIES.size()]})
-				"base":
-					poser(n, "armoire", Vector3.ZERO, quart)
-				"nid":
-					poser(n, "organe_1" if rng.randf() < 0.5 else "organe_2", Vector3.ZERO, libre, 1.2)
-				_:
-					poser(n, _roche("bloc", biome), Vector3.ZERO, libre, rng.randf_range(0.92, 1.05), roc)
-					if biome == "village":
-						poser(n, "neige_tas", Vector3(0, 1.62, 0), libre, 0.9)
+			_gros(n, carte, p, biome, rng, quart, libre, roc)
 		Carte.Obj.ARBRE:
 			var arbre := "sapin_1"
 			var taille := rng.randf_range(0.88, 1.08)
@@ -205,11 +197,11 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 				return Carte.dans(carte, p + d) and Carte.objet(carte, p + d) == Carte.Obj.CLOTURE
 			if not (voisin.call(Vector3i(1, 0, 0)) or voisin.call(Vector3i(-1, 0, 0))):
 				ax = PI / 2.0
-			poser(n, "cloture_bois" if bois else "cloture_metal", Vector3.ZERO, ax)
+			poser(n, "cloture_bois" if bois and biome != "ville" else "cloture_metal", Vector3.ZERO, ax)
 		Carte.Obj.CUVE:
 			poser(n, "cuve", Vector3.ZERO, quart)
 		Carte.Obj.LAMPE:
-			poser(n, "lampadaire")
+			poser(n, "reverbere" if biome in ["village", "foret", "ville"] else "lampadaire", Vector3.ZERO, quart)
 		Carte.Obj.ESCALIER:
 			poser(n, "escalier_bois" if bois else "escalier_metal")
 		Carte.Obj.NOYAU:
@@ -226,6 +218,74 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 			poser(n, "bloc_glace", Vector3.ZERO, libre, rng.randf_range(0.85, 1.05))
 
 
+static func _est_gros(carte: Dictionary, q: Vector3i) -> bool:
+	return Carte.dans(carte, q) and Carte.objet(carte, q) == Carte.Obj.GROS
+
+
+## Suite de gros obstacles dans une direction : [rang de la case, longueur].
+## En profondeur, une case qui a un voisin en largeur appartient déjà à une autre suite.
+static func _suite(carte: Dictionary, p: Vector3i, d: Vector3i) -> Array:
+	var x := Vector3i(1, 0, 0)
+	var est := func(q: Vector3i) -> bool:
+		return _est_gros(carte, q) and (d.x != 0 or not (_est_gros(carte, q + x) or _est_gros(carte, q - x)))
+	var avant := 0
+	while est.call(p - d * (avant + 1)):
+		avant += 1
+	var apres := 0
+	while est.call(p + d * (apres + 1)):
+		apres += 1
+	return [avant, avant + apres + 1]
+
+
+## Un gros obstacle : voisins alignés, ils forment une seule voiture ou un seul conteneur,
+## dessiné par la première case de la suite.
+static func _gros(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, rng: RandomNumberGenerator,
+		quart: float, libre: float, roc: Dictionary) -> void:
+	if Carte.sol(carte, p) == 5 and biome != "industriel":
+		poser(n, "etagere" if biome == "ville" else "foin", Vector3.ZERO, quart)
+		return
+	match biome:
+		"ville", "industriel":
+			var en_x := _suite(carte, p, Vector3i(1, 0, 0))
+			var bas := _est_gros(carte, p + Vector3i(0, 1, 0))
+			if biome == "ville" and en_x[1] == 2 and (bas or _est_gros(carte, p - Vector3i(0, 1, 0))):
+				var coin := p - Vector3i(en_x[0], 0 if bas else 1, 0)
+				var entier := true
+				for q: Vector3i in [coin, coin + Vector3i(1, 0, 0), coin + Vector3i(0, 1, 0), coin + Vector3i(1, 1, 0)]:
+					entier = entier and _est_gros(carte, q)
+				if entier:
+					if p == coin:
+						poser(n, "fontaine", Vector3(C / 2.0, 0, C / 2.0))
+					return
+			var suite: Array = en_x if en_x[1] > 1 else _suite(carte, p, Vector3i(0, 1, 0))
+			var axe := Vector3(1, 0, 0) if en_x[1] > 1 else Vector3(0, 0, 1)
+			var rang: int = suite[0] % 3
+			var reste: int = mini(3, suite[1] - (suite[0] - rang))
+			if rang != 0:
+				return
+			var lacet := 0.0 if axe.x > 0.0 else -PI / 2.0
+			var milieu := axe * C * (reste - 1) / 2.0
+			if biome == "industriel":
+				if reste == 1 and rng.randf() < 0.4:
+					poser(n, "groupe", Vector3.ZERO, quart, 1.05)
+					return
+				poser(n, "conteneur_%d" % reste, milieu, lacet + (PI if rng.randf() < 0.5 else 0.0), 1.0,
+					{"carrosserie": CARROSSERIES[rng.randi() % CARROSSERIES.size()]})
+				return
+			var modele: String = ["benne", "citadine", "fourgon"][reste - 1]
+			var teinte: String = "peint_vert" if reste == 1 else ("auto_blanc" if reste == 3 else AUTOS[rng.randi() % AUTOS.size()])
+			poser(n, modele, milieu, (quart if reste == 1 else lacet + (PI if rng.randf() < 0.5 else 0.0))
+				+ rng.randf_range(-0.05, 0.05), 1.0, {"carrosserie": teinte})
+		"base":
+			poser(n, "armoire", Vector3.ZERO, quart)
+		"nid":
+			poser(n, "organe_1" if rng.randf() < 0.5 else "organe_2", Vector3.ZERO, libre, 1.2)
+		_:
+			poser(n, _roche("bloc", biome), Vector3.ZERO, libre, rng.randf_range(0.92, 1.05), roc)
+			if biome == "village":
+				poser(n, "neige_tas", Vector3(0, 1.62, 0), libre, 0.9)
+
+
 # --- Détails au sol -----------------------------------------------------------------
 
 ## type de sol : [modèle, chance par case, exemplaires, matières remplacées]
@@ -238,7 +298,9 @@ static func _details(sol: int, biome: String) -> Array:
 		3:
 			return [["cailloux_sable", 0.18, 1, {}], ["touffe", 0.08, 2, {"brin": "brin_sec"}]]
 		4, 9:
-			return [["debris", 0.09 if biome != "base" else 0.02, 1, {}]]
+			if biome == "base":
+				return [["debris", 0.02, 1, {}]]
+			return [["debris", 0.07, 1, {}], ["plaque", 0.012, 1, {}], ["touffe", 0.02, 1, {}]]
 		7:
 			return [["champignons", 0.2, 1, {}], ["cristaux", 0.04, 1, {"cristal": "veine"}]]
 		8:
@@ -272,9 +334,28 @@ static func parsemer(etages: Array, carte: Dictionary, biome: String, terrain: R
 							taille.y *= 0.55
 						var base := Basis(Vector3.UP, rng.randf() * TAU).scaled(taille)
 						lots[cle][2].append(Transform3D(base, Vector3(px, z * H + sol, pz)))
+				if z == 0 and biome in ["ville", "industriel"]:
+					_adosser(lots, carte, p, rng)
 		for cle: String in lots:
 			var lot: Array = lots[cle]
-			_semer(etages[z], lot[0], lot[1], lot[2], false)
+			_semer(etages[z], lot[0], lot[1], lot[2], lot[0] in ["sacs", "cartons", "coffret", "pneus", "borne"])
+
+
+## Petits objets posés au pied des murs, dehors.
+static func _adosser(lots: Dictionary, carte: Dictionary, p: Vector3i, rng: RandomNumberGenerator) -> void:
+	if Carte.sol(carte, p) in [5, 6] or rng.randf() > 0.2:
+		return
+	for d: Vector3i in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]:
+		if not Carte.dans(carte, p + d) or Carte.objet(carte, p + d) != Carte.Obj.MUR:
+			continue
+		var quoi: String = ["sacs", "sacs", "cartons", "coffret", "pneus", "borne"][rng.randi() % 6]
+		if not lots.has(quoi):
+			lots[quoi] = [quoi, {}, []]
+		var ecart := 0.34 if quoi != "borne" else 0.2
+		var cote := rng.randf_range(-0.4, 0.4)
+		var o := Vector3((p.x + d.x * ecart) * C + d.y * cote, 0.0, (p.y + d.y * ecart) * C + d.x * cote)
+		lots[quoi][2].append(Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y) + PI), o))
+		return
 
 
 static func _semer(parent: Node3D, nom: String, remplacer: Dictionary, places: Array, ombres: bool) -> void:
@@ -305,7 +386,7 @@ static func _horizon(biome: String) -> Array:
 			return [["sapin_1", 160, 3.5, 31.0, 0.9, 1.7, {}], ["sapin_2", 110, 3.0, 30.0, 0.9, 1.5, {}],
 				["feuillu", 45, 4.0, 30.0, 0.9, 1.4, {}], ["roc_2", 30, 1.5, 20.0, 0.8, 2.0, {}],
 				["souche", 22, 1.0, 16.0, 0.9, 1.4, {}], ["tronc", 14, 1.5, 18.0, 0.8, 1.3, {}],
-				["fougere", 150, 0.6, 18.0, 0.8, 1.6, {}], ["touffe", 500, 0.4, 12.0, 0.9, 1.6, {}],
+				["fougere", 150, 0.6, 18.0, 0.8, 1.6, {}], ["buisson", 60, 1.0, 20.0, 0.8, 1.8, {}], ["touffe", 500, 0.4, 12.0, 0.9, 1.6, {}],
 				["touffe_haute", 160, 0.4, 14.0, 0.9, 1.5, {}]]
 		"desert":
 			var rouge := {"roche": "roche_rouge"}
@@ -314,12 +395,14 @@ static func _horizon(biome: String) -> Array:
 				["cailloux_sable", 130, 0.5, 18.0, 1.0, 2.2, {}], ["touffe", 90, 0.5, 16.0, 1.0, 1.8, {"brin": "brin_sec"}]]
 		"ville":
 			return [["immeuble_1", 24, 7.0, 24.0, 0.95, 1.25, {}], ["immeuble_2", 18, 12.0, 31.0, 0.95, 1.3, {}],
-				["voiture", 8, 2.0, 7.0, 1.0, 1.05, {"carrosserie": "auto_gris"}],
-				["voiture", 6, 2.0, 7.0, 1.0, 1.05, {"carrosserie": "auto_noir"}],
-				["lampadaire", 14, 2.5, 6.0, 1.0, 1.1, {}], ["barriere", 30, 1.2, 9.0, 1.0, 1.1, {}],
+				["citadine", 9, 2.5, 8.0, 1.0, 1.05, {"carrosserie": "auto_gris"}],
+				["citadine", 6, 2.5, 8.0, 1.0, 1.05, {"carrosserie": "auto_rouge"}],
+				["fourgon", 5, 3.0, 8.0, 1.0, 1.05, {"carrosserie": "auto_blanc"}], ["benne", 8, 2.0, 7.0, 1.0, 1.0, {"carrosserie": "peint_vert"}],
+				["reverbere", 14, 2.5, 6.0, 1.0, 1.1, {}], ["sacs", 26, 1.0, 9.0, 1.0, 1.2, {}], ["barriere", 30, 1.2, 9.0, 1.0, 1.1, {}],
 				["barils", 14, 2.0, 12.0, 0.9, 1.1, {}], ["debris", 90, 0.5, 14.0, 1.0, 2.0, {}]]
 		"industriel":
-			return [["reservoir", 12, 6.0, 26.0, 0.8, 1.4, {}], ["conteneur", 60, 4.0, 22.0, 1.0, 1.6, {"carrosserie": "rouille"}],
+			return [["reservoir", 12, 6.0, 26.0, 0.8, 1.4, {}], ["conteneur_3", 34, 5.0, 24.0, 1.0, 1.3, {"carrosserie": "rouille"}],
+				["conteneur_3", 14, 4.0, 20.0, 1.0, 1.2, {"carrosserie": "peint_bleu"}], ["fourgon", 5, 3.0, 9.0, 1.0, 1.05, {"carrosserie": "auto_blanc"}],
 				["immeuble_2", 10, 16.0, 31.0, 1.0, 1.3, {"brique": "tole"}], ["cuve", 24, 2.0, 12.0, 1.0, 1.5, {}],
 				["barils", 40, 1.0, 14.0, 0.9, 1.2, {}], ["pile_caisses", 30, 1.0, 14.0, 0.9, 1.3, {}],
 				["barriere", 24, 1.2, 10.0, 1.0, 1.1, {}],
@@ -330,7 +413,7 @@ static func _horizon(biome: String) -> Array:
 		"fosse":
 			return [["cristal_geant", 40, 4.0, 31.0, 0.7, 2.2, {}], ["bloc_glace", 70, 2.0, 22.0, 0.8, 2.0, {}],
 				["falaise", 26, 14.0, 31.0, 1.2, 2.8, {"roche": "glace"}], ["neige_tas", 60, 0.8, 16.0, 1.0, 2.4, {}]]
-	return [["reservoir", 8, 6.0, 22.0, 0.9, 1.3, {}], ["conteneur", 30, 3.0, 16.0, 1.0, 1.4, {"carrosserie": "peint_vert"}],
+	return [["reservoir", 8, 6.0, 22.0, 0.9, 1.3, {}], ["conteneur_3", 20, 3.0, 16.0, 1.0, 1.2, {"carrosserie": "peint_vert"}],
 		["immeuble_2", 10, 14.0, 30.0, 1.0, 1.2, {}]]
 
 
@@ -340,10 +423,13 @@ static func horizon(parent: Node3D, carte: Dictionary, biome: String, terrain: R
 	var mini := Vector2(-C / 2.0, -C / 2.0)
 	var maxi_ := Vector2((carte["w"] - 0.5) * C, (carte["h"] - 0.5) * C)
 	var pris: Array[Vector3] = [] # x, z, rayon des grandes pièces
+	if biome != "base": # le nez et les rotors du transport dépassent au sud de la carte
+		var axe: float = ((carte["w"] / 20) * 10 + 4.5) * C
+		pris.append_array([Vector3(axe, maxi_.y + 1.5, 5.5), Vector3(axe - 6.0, maxi_.y + 1.7, 2.6), Vector3(axe + 6.0, maxi_.y + 1.7, 2.6)])
 	for d: Array in _horizon(biome):
 		var places: Array = []
 		var grand: float = {"chalet": 3.4, "immeuble_1": 3.6, "immeuble_2": 3.2, "reservoir": 2.2, "falaise": 3.5,
-			"conteneur": 1.1, "voiture": 1.0}.get(d[0], 0.5)
+			"conteneur_3": 2.4, "citadine": 1.6, "fourgon": 2.2, "benne": 0.9}.get(d[0], 0.5)
 		var essais := 0
 		while places.size() < d[1] and essais < d[1] * 12:
 			essais += 1
@@ -360,7 +446,7 @@ static func horizon(parent: Node3D, carte: Dictionary, biome: String, terrain: R
 			if grand > 0.6:
 				pris.append(Vector3(x, z, r))
 			var lacet := rng.randf() * TAU
-			if d[0] in ["immeuble_1", "immeuble_2", "chalet", "conteneur", "voiture"]:
+			if d[0] in ["immeuble_1", "immeuble_2", "chalet", "conteneur_3", "citadine", "fourgon", "benne"]:
 				lacet = rng.randi() % 4 * PI / 2.0 + rng.randf_range(-0.06, 0.06)
 			var y: float = terrain.hauteur_dehors(x, z) - (0.3 if d[0] == "falaise" else 0.02)
 			places.append(Transform3D(Basis(Vector3.UP, lacet).scaled(Vector3.ONE * echelle), Vector3(x, y, z)))

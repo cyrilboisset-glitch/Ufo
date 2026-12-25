@@ -62,7 +62,7 @@ func executer_pc() -> void:
 		mesure["resolution"] = "%d×%d" % [image.get_width(), image.get_height()]
 		_ecrire(dossier.path_join("mesure_%s.json" % cle), JSON.stringify(mesure, "  "))
 		_ecrire_rapport(dossier)
-	get_tree().quit()
+	load("res://scripts/fermeture.gd").fermer(get_tree())
 
 
 func _ecrire_rapport(dossier: String) -> void:

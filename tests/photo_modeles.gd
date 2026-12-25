@@ -98,7 +98,7 @@ func _derouler() -> void:
 	for n in vues.size():
 		camera.position = vues[n]
 		camera.look_at(Vector3(0, 1.05, 0))
-		for i in 50:
+		for i in int(_args.get("images","50")):
 			if _args["etat"] == "tir":
 				for p in qui:
 					p.etat = "tir"
@@ -108,4 +108,4 @@ func _derouler() -> void:
 		await RenderingServer.frame_post_draw
 		if _args["sortie"] != "":
 			root.get_texture().get_image().save_png("%s_%d.png" % [_args["sortie"], n + 1])
-	quit()
+	load("res://scripts/fermeture.gd").fermer(self)
