@@ -72,6 +72,14 @@ var _appui := Vector2.ZERO
 var _glisse := false
 var _temps := 0.0
 var _survol := HORS
+var _sens := Vector3.ZERO # direction du dernier coup : sang, éclats et chutes la suivent
+var _souffle := HORS # centre de la dernière explosion
+var _arrivants_tirent := false # leurs explosions sont de plasma
+var _mortel := false # le tir en cours va tuer sa cible
+var _retour: Array = [] # cadrage à retrouver après un plan de cinéma
+var _restes: Array = [] # éclats qui jonchent le sol
+var _panaches := 0
+var _allure := Engine.time_scale # vitesse normale du temps, à retrouver après un ralenti
 
 
 func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
@@ -131,6 +139,7 @@ func ouvrir(combat_: RefCounted, audio_: Node, qualite: Dictionary) -> void:
 	couche.add_child(marqueurs)
 	_creer_brume()
 	_creer_meteo()
+	Effets.simple = Matieres.petit or RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	appliquer_qualite(qualite)
 	_explore.resize(carte["w"] * carte["h"] * carte["n"])
 	_explore.fill(0)
@@ -320,7 +329,7 @@ func _construire_case(p: Vector3i) -> void:
 		_cases[k].queue_free()
 		_cases.erase(k)
 	var o := Carte.objet(carte, p)
-	if o == 0:
+	if o == 0 and not carte.get("ruines", {}).has(k):
 		return
 	var n := Node3D.new()
 	n.position = monde(p)
@@ -339,6 +348,11 @@ func _construire_case(p: Vector3i) -> void:
 		danger.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		danger.position = Vector3(0, 2.25, 0)
 		n.add_child(danger)
+	# Une carcasse fume encore un bon moment.
+	if o in [Carte.Obj.RIEN, Carte.Obj.EPAVE] and not Effets.simple and _panaches < 6 and carte.get("ruines", {}).get(k, 0) in [Carte.Obj.GROS, Carte.Obj.CUVE] \
+			and combat.e["biome"] in ["ville", "industriel"]:
+		_panaches += 1
+		n.add_child(Effets.panache(Vector3(0, 0.3, 0), 0.75, 4.5, Color(0.12, 0.115, 0.11, 0.42)))
 
 
 ## Le transport posé derrière sa zone, hors de la carte quand elle touche un bord.
@@ -436,7 +450,7 @@ func _creer_unite(u: Dictionary) -> void:
 			perso.add_child(torche)
 			_lampes.append(torche)
 	for m: MeshInstance3D in perso.find_children("*", "MeshInstance3D", true, false):
-		m.layers = 3
+		m.layers = 2 # hors de portée des marques du sol, et seuls touchés par la lumière d'appoint
 	_etiquettes[id] = {"camp": u["camp"], "nom": "", "ratio": 1.0, "statut": "", "visible": true, "choisi": false}
 
 
@@ -676,15 +690,20 @@ func _maj_feux() -> void:
 			var n := Node3D.new()
 			_etages[p.z].add_child(n)
 			n.add_child(Effets.flammes(monde(p)) if dico[2] else Effets.fumee(monde(p)))
+			if dico[2]:
+				Effets.marque(_etages[p.z], monde(p) + Vector3(0, 0.02, 0), 2.3, Color(1, 1, 1, 0.85))
 			# Une seule lumière pour deux foyers : assez pour l'ambiance.
 			if dico[2] and existants.size() % 2 == 0:
 				var l := OmniLight3D.new()
 				l.light_color = Color(1.0, 0.38, 0.06)
-				l.light_energy = 0.7
-				l.light_volumetric_fog_energy = 0.15
-				l.omni_range = 4.5
+				l.light_energy = 1.5
+				l.light_volumetric_fog_energy = 0.3
+				l.omni_range = 6.0
 				l.position = monde(p) + Vector3(0, 1.0, 0)
 				n.add_child(l)
+				var vacille := l.create_tween().set_loops()
+				for v in 5:
+					vacille.tween_property(l, "light_energy", _hasard.randf_range(1.0, 2.0), _hasard.randf_range(0.06, 0.16))
 			existants[k] = n
 	# Fusées éclairantes.
 	var fusees := {}
@@ -850,12 +869,27 @@ func rejouer(evenements: Array, annonce: Callable) -> void:
 	occupe = true
 	effacer_aides()
 	_anneau.visible = false
-	for ev: Dictionary in evenements:
+	for i in evenements.size():
 		if not is_inside_tree():
 			return
+		var ev: Dictionary = evenements[i]
+		_mortel = ev["t"] == "tir" and _tue(evenements, i)
+		if not _retour.is_empty() and not ev["t"] in ["degats", "mort", "case", "a_terre", "explosion", "feu"]:
+			await _rendre_cadrage()
 		await _un(ev, annonce)
+	await _rendre_cadrage()
 	synchroniser()
 	occupe = false
+
+
+## Le tir numéro `i` abat-il sa cible ?
+func _tue(evenements: Array, i: int) -> bool:
+	for j in range(i + 1, mini(i + 8, evenements.size())):
+		if evenements[j]["t"] == "tir":
+			return false
+		if evenements[j]["t"] == "mort":
+			return evenements[j]["id"] == evenements[i].get("cible", -1) or evenements[i].get("cible", -1) < 0
+	return false
 
 
 func _un(ev: Dictionary, annonce: Callable) -> void:
@@ -897,11 +931,7 @@ func _un(ev: Dictionary, annonce: Callable) -> void:
 		"case":
 			var detruit: int = ev.get("detruit", 0)
 			if detruit != 0:
-				for i in 6:
-					Effets.debris(self, monde(ev["p"]) + Vector3(_hasard.randf_range(-0.5, 0.5), _hasard.randf_range(0.3, 1.8), _hasard.randf_range(-0.5, 0.5)),
-						Vector3.ONE * _hasard.randf_range(0.1, 0.3), _mat("blindage" if detruit != Carte.Obj.GLACE else "glacon"),
-						Vector3(_hasard.randf_range(-3, 3), _hasard.randf_range(1, 5), _hasard.randf_range(-3, 3)), 6.0)
-				Effets.gerbe(self, monde(ev["p"]) + Vector3(0, 1.0, 0), Color(0.6, 0.55, 0.5, 0.6), 14, 2.5, 1.0, 0.7, false, -2.0)
+				_demolir(ev["p"], detruit)
 			_construire_case(ev["p"])
 			# Une voiture ou un conteneur couvre plusieurs cases : ses voisines se redessinent.
 			if detruit == Carte.Obj.GROS:
@@ -920,7 +950,7 @@ func _un(ev: Dictionary, annonce: Callable) -> void:
 					var alien: bool = u["camp"] == 1
 					var z: int = u["p"].z
 					Effets.sang(self, _etages[z], perso.position + Vector3(0, 1.1, 0), z * H,
-						Color(0.25, 0.85, 0.95, 0.85) if alien else Color(0.45, 0.02, 0.02, 0.95), alien)
+						Color(0.25, 0.85, 0.95, 0.85) if alien else Color(0.45, 0.02, 0.02, 0.95), alien, _sens_du_coup(perso.position))
 				Effets.texte_flottant(self, monde(ev["p"]) + Vector3(0, perso.hauteur_tete, 0),
 					"-%d" % ev["n"] if ev["n"] > 0 else "blindage", ROUGE if ev["n"] > 0 else CYAN)
 				if u["camp"] != 1 and ev["n"] > 0:
@@ -929,14 +959,19 @@ func _un(ev: Dictionary, annonce: Callable) -> void:
 				await _attendre(0.22)
 		"mort":
 			if perso.visible:
+				var coup := _sens_du_coup(perso.position)
+				var elan := 1.1 if _souffle != HORS else 0.5
 				if u["camp"] == 1:
 					audio.jouer_en(self, perso.position, "mort_alien")
-					Effets.gerbe(self, perso.position + Vector3(0, 1.2, 0), Color(0.3, 0.95, 1.0), 40, 3.0, 1.1, 0.14, true, -1.0)
-					perso.mourir(true)
+					Effets.gerbe(self, perso.position + Vector3(0, 1.2, 0), Color(0.3, 0.95, 1.0), 40, 3.0, 1.1, 0.10, true, -1.0)
+					perso.mourir(true, -coup, elan)
 				else:
-					perso.mourir(false)
+					perso.mourir(false, -coup, elan)
+				var z: int = u["p"].z
+				Effets.mare(_etages[z], Vector3(perso.position.x, z * H + 0.02, perso.position.z) + coup * (elan + 0.5),
+					Color(0.10, 0.62, 0.72, 0.9) if u["camp"] == 1 else Color(0.20, 0.008, 0.008, 0.95), u["camp"] == 1)
 				_etiquettes[id].visible = false
-				await _attendre(0.55)
+				await _attendre(0.75 if _retour.is_empty() else 0.95)
 		"a_terre":
 			perso.etat = "a_terre"
 			annonce.call("%s est à terre !" % u["nom"])
@@ -1038,6 +1073,7 @@ func _un(ev: Dictionary, annonce: Callable) -> void:
 			await _attendre(0.3)
 		"objectif":
 			annonce.call("Objectif détruit !")
+			_arrivants_tirent = true
 			await _exploser(ev["p"], 3)
 		"fin":
 			await _attendre(0.6)
@@ -1057,11 +1093,108 @@ func _suivre(point: Vector3) -> void:
 
 
 func _empreinte(p: Vector3i, rotation_: float) -> void:
-	if Carte.sol(combat.e["carte"], p) != 2 and Carte.sol(combat.e["carte"], p) != 3:
+	var sol := Carte.sol(combat.e["carte"], p)
+	if sol != 2 and sol != 3:
 		return
-	var cote := Vector3(cos(rotation_), 0, -sin(rotation_)) * 0.17
+	var cote := Vector3(cos(rotation_), 0, -sin(rotation_)) * 0.13
+	var avant := Vector3(-sin(rotation_), 0, -cos(rotation_)) * 0.36
 	for s: float in [-1.0, 1.0]:
-		Effets.marque(_etages[p.z], monde(p) + cote * s + Vector3(0, 0.012, 0), 0.3, Color(0.05, 0.08, 0.15, 0.45))
+		Effets.marque(_etages[p.z], monde(p) + cote * s + avant * s * 0.5 + Vector3(0, 0.014, 0), 0.40,
+			Color(0.12, 0.17, 0.30, 0.55) if sol == 2 else Color(0.16, 0.09, 0.05, 0.5), false, "fx_pas", Vector3.UP, rotation_)
+
+
+## Direction du dernier coup reçu en ce point : le tir, ou le souffle de l'explosion.
+func _sens_du_coup(point: Vector3) -> Vector3:
+	if _souffle != HORS:
+		var d := point - monde(_souffle)
+		d.y = 0.0
+		if d.length() > 0.2:
+			return d.normalized()
+	return _sens
+
+
+## Hauteur d'un objet pour les balles perdues ; 0 : il laisse passer.
+const HAUTEURS := {
+	Carte.Obj.MUR: 2.2, Carte.Obj.MUR_FORT: 2.4, Carte.Obj.FENETRE: 2.2, Carte.Obj.PORTE: 2.1, Carte.Obj.COQUE: 2.0,
+	Carte.Obj.CAISSE: 0.85, Carte.Obj.GROS: 1.7, Carte.Obj.ARBRE: 2.6, Carte.Obj.ROCHER: 0.8, Carte.Obj.CLOTURE: 0.9,
+	Carte.Obj.CUVE: 1.7, Carte.Obj.NOYAU: 2.2, Carte.Obj.COEUR: 2.6, Carte.Obj.EPAVE: 0.7, Carte.Obj.CONSOLE: 1.0,
+	Carte.Obj.ORGANE: 1.6, Carte.Obj.GLACE: 1.7,
+}
+
+
+## Suit une balle dans le décor à partir de `depuis` mètres. Retourne [point, face, matière, case].
+func _course(depart: Vector3, axe: Vector3, depuis: float, portee: float) -> Array:
+	var carte: Dictionary = combat.e["carte"]
+	var d := depuis
+	while d < portee:
+		var q := depart + axe * d
+		var p := Vector3i(roundi(q.x / C), roundi(q.z / C), clampi(floori((q.y + 0.01) / H), 0, carte["n"] - 1))
+		if not Carte.dans(carte, p):
+			break
+		var y := q.y - p.z * H
+		if y <= 0.03 and (Carte.sol(carte, p) != 0 or p.z == 0):
+			return [Vector3(q.x, p.z * H, q.z), Vector3.UP, Decors.surface_sol(Carte.sol(carte, p)), p]
+		var o := Carte.objet(carte, p)
+		if HAUTEURS.has(o) and y < HAUTEURS[o]:
+			var local := Vector2(q.x - p.x * C, q.z - p.y * C)
+			var face := Vector3.ZERO
+			if Decors.cloison(carte, p):
+				var en_x := Decors.cloison(carte, p + Vector3i(1, 0, 0)) or Decors.cloison(carte, p + Vector3i(-1, 0, 0))
+				var en_y := Decors.cloison(carte, p + Vector3i(0, 1, 0)) or Decors.cloison(carte, p + Vector3i(0, -1, 0))
+				if absf(local.y) < 0.2 and (en_x or not en_y):
+					face = Vector3(0, 0, -signf(axe.z))
+				elif absf(local.x) < 0.2 and en_y:
+					face = Vector3(-signf(axe.x), 0, 0)
+			elif local.length() < (0.25 if o == Carte.Obj.ARBRE else 0.55):
+				face = Vector3(-axe.x, 0.0, -axe.z).normalized()
+			if face != Vector3.ZERO:
+				var f := Decors.famille(carte, p, o, combat.e["biome"])
+				return [q, face, "verre" if o == Carte.Obj.FENETRE and y > 0.8 else Decors.RESTES[f][2], p]
+		d += 0.07
+	return [depart + axe * minf(d, portee), Vector3.ZERO, "", HORS]
+
+
+## La caméra verrait-elle ce point sans mur devant elle ?
+func _vue_libre(centre: Vector3, angle_: float, inclinaison_: float, distance_: float) -> bool:
+	var carte: Dictionary = combat.e["carte"]
+	var direction := Vector3(sin(angle_) * cos(inclinaison_), sin(inclinaison_), cos(angle_) * cos(inclinaison_))
+	for i in range(1, 13):
+		var q := centre + Vector3(0, 0.8, 0) + direction * distance_ * i / 12.0
+		var p := Vector3i(roundi(q.x / C), roundi(q.z / C), clampi(floori(q.y / H), 0, carte["n"] - 1))
+		if not Carte.dans(carte, p):
+			continue
+		if q.y - p.z * H < HAUTEURS.get(Carte.objet(carte, p), 0.0) + 0.15:
+			return false
+	return true
+
+
+func _cadrer(centre: Vector3, angle_: float, inclinaison_: float, distance_: float, duree: float) -> Tween:
+	var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	t.tween_property(self, "cible_camera", centre, duree)
+	t.tween_property(self, "angle", angle + wrapf(angle_ - angle, -PI, PI), duree)
+	t.tween_property(self, "inclinaison", inclinaison_, duree)
+	t.tween_property(self, "distance", distance_, duree)
+	return t
+
+
+## Reprend le cadrage du joueur après un plan de cinéma.
+func _rendre_cadrage() -> void:
+	if _retour.is_empty():
+		return
+	var avant := _retour
+	_retour = []
+	Engine.time_scale = _allure
+	await _cadrer(avant[0], avant[1], avant[2], avant[3], 0.35).finished
+
+
+## Ralenti d'un instant, compté en temps réel.
+func _ralentir(facteur: float, duree: float) -> void:
+	Engine.time_scale = _allure * facteur
+	get_tree().create_timer(duree, true, false, true).timeout.connect(func() -> void: Engine.time_scale = _allure)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = _allure
 
 
 func _jouer_tir(ev: Dictionary, u: Dictionary, perso: Node3D) -> void:
@@ -1071,36 +1204,52 @@ func _jouer_tir(ev: Dictionary, u: Dictionary, perso: Node3D) -> void:
 	if Vector2(plat.x, plat.z).length() > 0.1:
 		perso.rotation.y = atan2(-plat.x, -plat.z)
 	perso.geste("tir", 0.45)
+	_souffle = HORS
+	_arrivants_tirent = u["camp"] == 1
+	_sens = Vector3(plat.x, 0, plat.z).normalized()
 	if melee:
 		audio.jouer_en(self, monde(ev["de"]), ev["son"])
 		await _attendre(0.2)
-		Effets.gerbe(self, monde(ev["vers"]) + Vector3(0, 1.1, 0), Color(1.0, 0.4, 0.3), 10 if ev["touche"] else 3, 2.5, 0.4, 0.12)
+		var choc := monde(ev["vers"]) + Vector3(0, 1.1, 0) - _sens * 0.25
+		Effets.impact(self, choc, _sens, Color(1.0, 0.55, 0.4), true)
+		Effets.poussiere(self, choc, Color(0.6, 0.56, 0.5, 0.5), 4, 0.8, 0.8, _sens, 1.6)
+		if ev["touche"]:
+			_secousse = maxf(_secousse, 0.12)
 		await _attendre(0.15)
 		return
 	var cinema: bool = Options.cinematiques and visible_ and u["camp"] == 0 and combat.e["camp"] == 0 \
-		and not u["tourelle"] and plat.length() > 6.0 and _hasard.randf() < 0.55
-	var avant := [cible_camera, angle, inclinaison, distance]
+		and not u["tourelle"] and plat.length() > 5.0 and _retour.is_empty() and (_mortel or _hasard.randf() < 0.35)
 	if cinema:
-		# Caméra à l'épaule du tireur.
+		# Caméra à l'épaule du tireur, du côté dégagé.
+		_retour = [cible_camera, angle, inclinaison, distance]
 		var cap := atan2(-plat.x, -plat.z)
-		var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-		t.tween_property(self, "cible_camera", monde(ev["de"]) + plat * 0.35, 0.28)
-		t.tween_property(self, "angle", angle + wrapf(cap + 0.35 - angle, -PI, PI), 0.28)
-		t.tween_property(self, "inclinaison", 0.32, 0.28)
-		t.tween_property(self, "distance", clampf(plat.length() * 0.75, 7.0, 16.0), 0.28)
-		await t.finished
+		var ecart := 0.35
+		for e: float in [0.35, -0.35, 0.8, -0.8]:
+			if _vue_libre(monde(ev["de"]) + plat * 0.3, cap + e, 0.30, clampf(plat.length() * 0.7, 6.0, 14.0)):
+				ecart = e
+				break
+		await _cadrer(monde(ev["de"]) + plat * 0.3, cap + ecart, 0.30, clampf(plat.length() * 0.7, 6.0, 14.0), 0.3).finished
 	else:
 		await _attendre(0.08)
 	var depart: Vector3 = perso.bouche.global_position if visible_ else monde(ev["de"]) + Vector3(0, 1.4, 0)
 	var arrivee := monde(ev["vers"]) + Vector3(0, 1.15, 0)
+	var loin := depart.distance_to(arrivee)
+	var mur: Array = []
 	if not ev["touche"]:
-		arrivee += Vector3(_hasard.randf_range(-0.9, 0.9), _hasard.randf_range(-0.5, 0.9), _hasard.randf_range(-0.9, 0.9))
-		arrivee += (arrivee - depart).normalized() * 1.5
+		# Une balle perdue continue jusqu'au mur ou au sol derrière la cible.
+		arrivee += Vector3(_hasard.randf_range(-0.8, 0.8), _hasard.randf_range(-0.8, 0.7), _hasard.randf_range(-0.8, 0.8))
+		mur = _course(depart, (arrivee - depart).normalized(), maxf(0.8, loin - 1.0), loin + 14.0)
+	elif ev.get("cible", -1) < 0:
+		mur = _course(depart, (arrivee - depart).normalized(), maxf(0.4, loin - 1.2), loin + 0.6)
+	if not mur.is_empty():
+		arrivee = mur[0]
+	var axe := (arrivee - depart).normalized()
+	_sens = Vector3(axe.x, 0, axe.z).normalized()
 	# Les douilles tombent au pied du tireur et y restent un moment.
-	if visible_ and str(ev["son"]).begins_with("tir"):
-		for i in (3 if ev["mode"] == "rafale" else 1):
-			Effets.debris(self, depart - Vector3(0, 0.15, 0), Vector3(0.035, 0.035, 0.09), _mat("douille"),
-				Vector3(_hasard.randf_range(-1.6, 1.6), _hasard.randf_range(1.2, 2.4), _hasard.randf_range(-1.6, 1.6)), 25.0)
+	if visible_ and u["camp"] == 0 and str(ev["son"]).begins_with("tir") and u.get("arme", "") != "roquettes":
+		var droite := Vector3(cos(perso.rotation.y), 0, -sin(perso.rotation.y))
+		Effets.debris(self, depart - axe * 0.45, Vector3(0.03, 0.03, 0.085), _mat("douille"),
+			droite * _hasard.randf_range(1.4, 2.4) + Vector3(0, _hasard.randf_range(1.6, 2.4), 0), 25.0)
 	var couleur := Color(1.0, 0.75, 0.35)
 	var epais := 0.035
 	match ev["son"]:
@@ -1111,32 +1260,111 @@ func _jouer_tir(ev: Dictionary, u: Dictionary, perso: Node3D) -> void:
 		"alien_tir":
 			couleur = Color(0.3, 1.0, 0.7)
 			epais = 0.08
-		"tir_lourd": epais = 0.07
+		"tir_lourd": epais = 0.045
 	audio.jouer_en(self, depart, ev["son"])
-	Effets.eclair(self, depart, couleur, 2.2, 5.0, 0.14)
-	var axe := (arrivee - depart).normalized()
-	Effets.bouche(self, depart, axe, couleur, 0.95 if epais > 0.05 else 0.7)
-	var duree := Effets.trace(self, depart, arrivee, couleur, epais)
-	if u["camp"] == 0 and visible_ and not u["tourelle"] and ev["son"] != "resonance":
-		var droite := Vector3(cos(perso.rotation.y), 0, -sin(perso.rotation.y))
-		Effets.debris(self, depart - (arrivee - depart).normalized() * 0.4, Vector3(0.03, 0.03, 0.07), _mat("jaune"),
-			droite * _hasard.randf_range(1.5, 2.5) + Vector3(0, 2.0, 0), 4.0)
+	Effets.eclair(self, depart, couleur, 3.2, 6.0, 0.13, u["camp"] == 0)
+	Effets.bouche(self, depart, axe, couleur, 1.0 if epais > 0.04 else 0.72)
+	_secousse = maxf(_secousse, 0.05)
+	var duree := 0.0
+	if u.get("arme", "") == "roquettes" and u["camp"] == 0:
+		Effets.poussiere(self, depart - axe * 1.1, Color(0.7, 0.68, 0.66, 0.6), 7, 1.4, 1.6, -axe, 3.0, 25.0)
+		duree = Effets.roquette(self, depart, arrivee)
+		await _attendre(duree)
+		return # l'explosion suit
+	if ev["son"] in ["electro", "resonance"]:
+		Effets.rayon(self, depart, arrivee, couleur, 0.10 if ev["son"] == "electro" else 0.2, 0.34 if ev["son"] == "electro" else 0.5)
+		duree = 0.05
+	else:
+		duree = Effets.trace(self, depart, arrivee, couleur, epais)
 	await _attendre(duree)
-	Effets.impact(self, arrivee, axe, couleur, ev["touche"])
-	Effets.eclair(self, arrivee, couleur, 1.5, 3.0, 0.2)
+	var chair: bool = ev["touche"] and mur.is_empty()
+	var surface: String = "" if mur.is_empty() else mur[2]
+	if chair or surface != "":
+		Effets.impact(self, arrivee, axe, couleur, chair, surface, 1.5 if epais > 0.04 or ev["son"] == "electro" else 1.0)
+		Effets.eclair(self, arrivee - axe * 0.2, couleur, 1.8, 3.5, 0.2)
+	if surface != "" and mur[3] != HORS:
+		_marquer(mur, epais > 0.05, couleur)
 	if not ev["touche"]:
-		var z: int = ev["vers"].z
-		Effets.marque(_etages[z], Vector3(arrivee.x, z * H + 0.02, arrivee.z), _hasard.randf_range(0.2, 0.45), Color(0.02, 0.02, 0.02, 0.65))
 		Effets.texte_flottant(self, monde(ev["vers"]) + Vector3(0, 2.0, 0), "raté", Color(0.75, 0.78, 0.85))
+	if cinema and _mortel:
+		_plan_final(monde(ev["vers"]))
 	await _attendre(0.1)
-	if cinema:
+	if cinema and not _mortel:
 		await _attendre(0.25)
-		var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-		t.tween_property(self, "cible_camera", avant[0], 0.3)
-		t.tween_property(self, "angle", avant[1], 0.3)
-		t.tween_property(self, "inclinaison", avant[2], 0.3)
-		t.tween_property(self, "distance", avant[3], 0.3)
-		await t.finished
+		await _rendre_cadrage()
+
+
+## Trou, brûlure ou accroc laissé par un tir perdu.
+func _marquer(mur: Array, energie: bool, couleur: Color) -> void:
+	var p: Vector3i = mur[3]
+	var face: Vector3 = mur[1]
+	var o := Carte.objet(combat.e["carte"], p)
+	if face == Vector3.UP:
+		Effets.marque(_etages[p.z], mur[0] + Vector3(0, 0.02, 0), _hasard.randf_range(0.35, 0.6), Color(1, 1, 1, 0.8))
+	elif Decors.cloison(combat.e["carte"], p) and o != Carte.Obj.FENETRE and _cases.has(Carte.index(combat.e["carte"], p)):
+		# Accrochée à la case : la marque disparaît avec le mur s'il s'effondre.
+		var n: Node3D = _cases[Carte.index(combat.e["carte"], p)]
+		var local: Vector3 = mur[0] - n.position
+		if face.x != 0.0:
+			local.x = signf(face.x) * 0.2
+		else:
+			local.z = signf(face.z) * 0.2
+		if energie:
+			Effets.marque(n, local, 0.85, Color(couleur.lerp(Color.BLACK, 0.8), 0.9), false, "fx_brulure", face)
+		else:
+			Effets.marque(n, local, _hasard.randf_range(0.42, 0.6), Color.WHITE, false, "fx_trou", face)
+
+
+## Coup mortel : la caméra saute près de la cible, au ralenti.
+func _plan_final(cible: Vector3) -> void:
+	var cap := atan2(-_sens.x, -_sens.z)
+	for e: float in [1.0, -1.0, 1.7, -1.7, 2.4, -2.4, 0.5, -0.5]:
+		if _vue_libre(cible, cap + e, 0.34, 6.5):
+			cible_camera = cible
+			angle = cap + e
+			inclinaison = 0.34
+			distance = 5.4
+			_placer_camera()
+			var t := create_tween().set_parallel()
+			t.tween_property(self, "distance", 6.6, 0.9)
+			t.tween_property(self, "angle", angle + 0.14 * signf(e), 0.9)
+			break
+	_ralentir(0.35, 0.55)
+
+
+## Mur, meuble ou voiture qui vole en morceaux.
+func _demolir(p: Vector3i, o: int) -> void:
+	var carte: Dictionary = combat.e["carte"]
+	var f := Decors.famille(carte, p, o, combat.e["biome"])
+	var reste: Array = Decors.RESTES[f]
+	var base := monde(p)
+	var souffle := _sens_du_coup(base) * (4.2 if _souffle != HORS else 2.2)
+	var modeles: Array = reste[1]
+	var haut: float = HAUTEURS.get(o, 1.2)
+	var n := 7 if Effets.simple else (16 if haut > 1.5 else 11)
+	if o == Carte.Obj.FENETRE:
+		Effets.eclats(self, base + Vector3(0, 1.4, 0), Color(0.7, 0.86, 0.95), 40, 5.0, souffle.normalized() + Vector3(0, 0.4, 0), 0.05)
+	for i in n:
+		var lieu := base + Vector3(_hasard.randf_range(-0.6, 0.6), _hasard.randf_range(0.25, haut), _hasard.randf_range(-0.5, 0.5))
+		var vitesse := souffle * _hasard.randf_range(0.3, 1.3) + Vector3(_hasard.randf_range(-1.6, 1.6), _hasard.randf_range(0.5, 4.0), _hasard.randf_range(-1.6, 1.6))
+		var taille := _hasard.randf_range(0.7, 1.35)
+		var maillage := Decors.maillage(modeles[_hasard.randi() % modeles.size()],
+			{"roche": "glace"} if combat.e["biome"] == "fosse" else {})
+		var reste_la := i % 3 == 0
+		var corps := Effets.debris(_etages[p.z], lieu, Vector3(0.2, 0.09, 0.12) * taille, null, vitesse,
+			9999.0 if reste_la else _hasard.randf_range(5.0, 8.0), maillage, taille)
+		if reste_la:
+			_restes.append(corps)
+	while _restes.size() > (24 if Effets.simple else 70):
+		var vieux: Variant = _restes.pop_front()
+		if is_instance_valid(vieux):
+			(vieux as Node).queue_free()
+	var teintes: Array = Effets.SURFACES[reste[2]]
+	Effets.poussiere(self, base + Vector3(0, haut * 0.45, 0), Color(teintes[0], 0.8), 9, 2.3, 2.6, Vector3.UP + souffle * 0.2, 1.5, 80.0)
+	Effets.eclats(self, base + Vector3(0, haut * 0.5, 0), teintes[1], 26, 5.5, Vector3.UP + souffle * 0.25, 0.07, reste[2] == "bois")
+	if reste[2] == "metal":
+		Effets.etincelles(self, base + Vector3(0, haut * 0.5, 0), Color(1.0, 0.75, 0.4), 24, 8.0)
+	_secousse = maxf(_secousse, 0.16)
 
 
 func _lancer(de: Vector3, vers: Vector3) -> void:
@@ -1145,26 +1373,28 @@ func _lancer(de: Vector3, vers: Vector3) -> void:
 	s.radius = 0.09
 	s.height = 0.18
 	m.mesh = s
-	m.material_override = _mat("acier")
+	m.scale = Vector3(0.8, 1.25, 0.8)
+	m.material_override = _mat("peint_vert")
 	add_child(m)
 	var t := create_tween()
 	var haut := 1.0 + de.distance_to(vers) * 0.18
 	t.tween_method(func(v: float) -> void:
-		m.position = de.lerp(vers, v) + Vector3(0, sin(v * PI) * haut, 0), 0.0, 1.0, 0.45)
+		m.position = de.lerp(vers, v) + Vector3(0, sin(v * PI) * haut, 0)
+		m.rotation = Vector3(v * 14.0, v * 5.0, 0), 0.0, 1.0, 0.45)
 	await t.finished
 	m.queue_free()
 
 
 func _exploser(p: Vector3i, rayon: int) -> void:
 	var centre := monde(p) + Vector3(0, 0.8, 0)
+	var chaud: Array = Effets.PLASMA if _arrivants_tirent else Effets.FEU
+	var sol: Array = Effets.SURFACES[Decors.surface_sol(Carte.sol(combat.e["carte"], p))]
+	_souffle = p
 	audio.jouer_en(self, centre, "explosion", 4.0)
-	Effets.eclair(self, centre, Color(1.0, 0.55, 0.2), 6.0, rayon * 4.5, 0.5)
-	Effets.explosion(self, centre, float(rayon))
-	for i in 8:
-		Effets.debris(self, centre, Vector3.ONE * _hasard.randf_range(0.06, 0.16), _mat("blindage"),
-			Vector3(_hasard.randf_range(-6, 6), _hasard.randf_range(2, 8), _hasard.randf_range(-6, 6)), 5.0)
-	Effets.marque(_etages[p.z], monde(p) + Vector3(0, 0.025, 0), rayon * C * 1.7, Color(0.015, 0.012, 0.01, 0.8))
-	_secousse = 0.35
+	Effets.eclair(self, centre, (chaud[1] as Color).lerp(chaud[2], 0.45), 7.0, rayon * 5.0 + 2.0, 0.75, true)
+	Effets.explosion(self, centre, float(rayon), chaud, sol[0])
+	Effets.marque(_etages[p.z], monde(p) + Vector3(0, 0.025, 0), rayon * C * 2.7 + 1.0, Color(1, 1, 1, 0.96))
+	_secousse = 0.55
 	await _attendre(0.4)
 
 
@@ -1188,7 +1418,11 @@ func _placer_camera() -> void:
 	if camera.attributes is CameraAttributesPractical:
 		(camera.attributes as CameraAttributesPractical).dof_blur_far_distance = distance + 13.0
 	if _secousse > 0.0:
-		camera.position += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * _secousse
+		# Tremblement continu plutôt que des sauts : la caméra encaisse le choc, puis se calme.
+		var s := _temps * 38.0
+		var k := _secousse * _secousse * 1.3
+		camera.position += Vector3(sin(s) + 0.5 * sin(s * 2.3 + 1.0), sin(s * 1.13 + 2.0) + 0.5 * sin(s * 2.7), sin(s * 0.91 + 4.0)) * k * 0.55
+		camera.rotate_object_local(Vector3.BACK, sin(s * 0.83) * k * 0.035)
 
 
 func _process(delta: float) -> void:

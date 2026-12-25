@@ -13,7 +13,7 @@ import bpy  # noqa: F401  (rend mathutils disponible)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 
-FAMILLES = ["armes", "decors", "vehicules"]
+FAMILLES = ["armes", "decors", "vehicules", "ruines"]
 
 if __name__ == "__main__":
     sortie = sys.argv[1]

@@ -61,6 +61,8 @@ var _nuee: Array = []
 var _temps := 0.0
 var _recul := 0.0
 var _choc := 0.0
+var _sens_chute := 1.0 # 1 : sur le dos ; -1 : face contre terre
+var _vitesse_chute := 0.0
 var _fin_geste := 0.0
 var _duree_geste := 1.0
 
@@ -411,15 +413,24 @@ func toucher() -> void:
 	_choc = 1.0
 
 
-func mourir(dissoudre: bool) -> void:
+## `depuis` : direction d'où vient le coup ; le corps est projeté à l'opposé.
+func mourir(dissoudre: bool, depuis := Vector3.ZERO, elan := 0.45) -> void:
 	etat = "mort"
+	if depuis.length_squared() > 0.01 and espece != "essaim":
+		var plat := Vector3(depuis.x, 0, depuis.z).normalized()
+		var devant := plat.dot(-global_transform.basis.z) >= -0.2
+		_sens_chute = 1.0 if devant else -1.0
+		var cap := atan2(-plat.x, -plat.z) + (0.0 if devant else PI)
+		var pousse := create_tween().set_parallel()
+		pousse.tween_property(self, "rotation:y", rotation.y + wrapf(cap - rotation.y, -PI, PI), 0.22)
+		pousse.tween_property(self, "position", position - plat * elan, 0.42).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	if dissoudre and not _peaux.is_empty():
 		var t := create_tween()
 		t.tween_method(func(v: float) -> void:
 			for m in _peaux:
-				m.set_shader_parameter("dissolution", v), 0.0, 1.0, 1.4).set_delay(0.35)
+				m.set_shader_parameter("dissolution", v), 0.0, 1.0, 2.2).set_delay(0.85)
 		if _halo:
-			t.parallel().tween_property(_halo, "light_energy", 0.0, 1.4)
+			t.parallel().tween_property(_halo, "light_energy", 0.0, 2.6)
 		t.tween_callback(hide)
 
 
@@ -771,11 +782,20 @@ func _process(delta: float) -> void:
 	var chute := Vector3.ZERO
 	var sol := 0.0
 	if etat in ["mort", "a_terre"] and espece != "essaim":
-		chute.x = PI / 2.0 - 0.04
+		chute.x = (PI / 2.0 - 0.04) * _sens_chute
 		sol = 0.17 if camp != 1 else 0.28
 	var vite := minf(1.0, delta * 7.0)
-	_corps.rotation = _corps.rotation.lerp(chute, vite)
-	_corps.position.y = lerpf(_corps.position.y, sol, vite)
+	if etat == "mort" and espece != "essaim":
+		# Le corps bascule comme un poids : de plus en plus vite, puis un petit rebond.
+		_vitesse_chute += delta * (3.2 + 13.0 * absf(sin(_corps.rotation.x)))
+		_corps.rotation.x = move_toward(_corps.rotation.x, chute.x, _vitesse_chute * delta)
+		if is_equal_approx(_corps.rotation.x, chute.x) and _vitesse_chute > 0.5:
+			_corps.rotation.x -= 0.10 * _sens_chute * minf(1.0, _vitesse_chute / 6.0)
+			_vitesse_chute = -0.2 if _vitesse_chute > 2.5 else 0.0
+		_corps.position.y = lerpf(_corps.position.y, sol, vite * 0.8)
+	else:
+		_corps.rotation = _corps.rotation.lerp(chute, vite)
+		_corps.position.y = lerpf(_corps.position.y, sol, vite)
 
 	if _sq == null:
 		return

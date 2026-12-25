@@ -133,6 +133,8 @@ static func image(nom: String) -> Image:
 	if petit:
 		# La peau des visages reste fine : c'est elle qu'on regarde de près.
 		var cote := 1024 if (nom.begins_with("m_tete_") and nom.ends_with("_a")) or nom == "cheveux" else (512 if nom.begins_with("m_") else 256)
+		if nom.begins_with("fx_"): # planches animées : chaque image n'en occupe qu'un soixante-quatrième
+			cote = 1024 if nom in ["fx_explosion_a", "fx_fumee_a"] else 512
 		if i.get_width() > cote:
 			i.resize(cote, cote * i.get_height() / i.get_width(), Image.INTERPOLATE_BILINEAR)
 	elif i.get_width() > 1024 and nom != "cheveux" and RenderingServer.get_current_rendering_method() == "gl_compatibility":

@@ -84,16 +84,97 @@ const CAISSES := {
 }
 
 
+# --- Destruction ----------------------------------------------------------------------
+
+## Matière d'un mur : [gravats, éclats, surface touchée].
+const RESTES := {
+	"bois": ["gravats_bois", ["eclat_bois", "eclat_planche", "eclat_bois"], "bois"],
+	"brique": ["gravats_brique", ["eclat_brique", "eclat_pan_brique", "eclat_brique", "eclat_beton"], "brique"],
+	"gres": ["gravats_gres", ["eclat_gres", "eclat_gres", "eclat_planche"], "sable"],
+	"acier": ["gravats_acier", ["eclat_acier", "eclat_acier", "eclat_ferraille"], "metal"],
+	"blindage": ["gravats_acier", ["eclat_acier", "eclat_beton"], "metal"],
+	"beton": ["gravats_beton", ["eclat_beton", "eclat_beton", "eclat_pan_brique"], "beton"],
+	"organique": ["gravats_organique", ["eclat_organique"], "organique"],
+	"glace": ["gravats_glace", ["eclat_glace", "eclat_glace", "eclat_roc"], "glace"],
+	"coque": ["gravats_coque", ["eclat_coque", "eclat_organique"], "organique"],
+	"caisse": ["gravats_caisse", ["eclat_planche", "eclat_bois"], "bois"],
+	"ferraille": ["gravats_ferraille", ["eclat_ferraille", "eclat_acier"], "metal"],
+	"roc": ["gravats_roc", ["eclat_roc"], "pierre"],
+	"arbre": ["gravats_caisse", ["eclat_bois"], "bois"],
+	"verre": ["gravats_verre", ["eclat_glace"], "verre"],
+}
+
+
+## Famille de restes d'un objet, selon le lieu.
+static func famille(carte: Dictionary, p: Vector3i, o: int, biome: String) -> String:
+	var mur: String = STYLES.get(biome, STYLES["base"])[0]
+	match o:
+		Carte.Obj.MUR, Carte.Obj.FENETRE:
+			return mur
+		Carte.Obj.MUR_FORT:
+			return mur if biome in ["nid", "fosse"] else ("beton" if biome == "base" else "blindage")
+		Carte.Obj.COQUE:
+			return "coque"
+		Carte.Obj.PORTE, Carte.Obj.PORTE_OUVERTE:
+			return "acier" if biome in ["industriel", "nid", "fosse", "base"] else "caisse"
+		Carte.Obj.GROS:
+			if Carte.sol(carte, p) == 5 and biome != "industriel":
+				return "caisse"
+			return {"ville": "ferraille", "industriel": "ferraille", "base": "ferraille", "nid": "organique", "fosse": "glace"}.get(biome, "roc")
+		Carte.Obj.ARBRE:
+			return "organique" if biome == "nid" else "arbre"
+		Carte.Obj.ROCHER:
+			return "glace" if biome == "fosse" else "roc"
+		Carte.Obj.CLOTURE:
+			return "caisse" if biome in ["village", "foret", "desert"] else "acier"
+		Carte.Obj.CUVE, Carte.Obj.LAMPE, Carte.Obj.CONSOLE, Carte.Obj.EPAVE, Carte.Obj.ESCALIER:
+			return "ferraille"
+		Carte.Obj.ORGANE, Carte.Obj.NOYAU, Carte.Obj.COEUR:
+			return "organique"
+		Carte.Obj.GLACE:
+			return "glace"
+	return "caisse"
+
+
+## Matière d'un sol, pour les impacts et la poussière.
+static func surface_sol(sol: int) -> String:
+	return ["terre", "terre", "neige", "sable", "beton", "bois", "metal", "organique", "glace", "beton"][clampi(sol, 0, 9)]
+
+
+## Gravats laissés sur une case par un objet détruit ; `muret` : ils forment encore un abri.
+static func _ruine(n: Node3D, carte: Dictionary, p: Vector3i, o: int, biome: String, rng: RandomNumberGenerator, muret: bool) -> void:
+	var f := famille(carte, p, o, biome)
+	var modele: String = RESTES[f][0]
+	var mur := o in [Carte.Obj.MUR, Carte.Obj.MUR_FORT, Carte.Obj.COQUE]
+	var lacet := _axe(carte, p) if mur or o == Carte.Obj.FENETRE else rng.randf() * TAU
+	var options := {"roche": "glace"} if biome == "fosse" else ({"roche": "roche_rouge"} if biome == "desert" else {})
+	if o == Carte.Obj.CUVE:
+		options = {"carrosserie": "peint_rouge"}
+	elif f == "ferraille":
+		options = {"carrosserie": ["auto_noir", "rouille", "auto_gris"][rng.randi() % 3]}
+	if o == Carte.Obj.ARBRE and biome != "nid":
+		poser(n, "souche", Vector3.ZERO, lacet, rng.randf_range(0.8, 1.0))
+		return
+	if o == Carte.Obj.FENETRE:
+		poser(n, "gravats_verre", Vector3(0, 0.03, 0), lacet)
+	var tas := poser(n, modele, Vector3.ZERO, lacet + (PI if rng.randf() < 0.5 else 0.0), 1.0, options)
+	if muret:
+		tas.scale = Vector3(1.0, 1.75, 1.0)
+		poser(n, modele, Vector3(0, 0.05, 0), lacet + PI / 2.0, 0.8, options)
+	elif not mur:
+		tas.scale = Vector3(0.9, 0.8, 0.9)
+
+
 # --- Objets des cases ---------------------------------------------------------------
 
-static func _cloison(carte: Dictionary, p: Vector3i) -> bool:
+static func cloison(carte: Dictionary, p: Vector3i) -> bool:
 	return Carte.dans(carte, p) and Carte.objet(carte, p) in [Carte.Obj.MUR, Carte.Obj.MUR_FORT, Carte.Obj.FENETRE,
 		Carte.Obj.PORTE, Carte.Obj.PORTE_OUVERTE, Carte.Obj.COQUE]
 
 
 ## Lacet d'une porte, d'une fenêtre ou d'une barrière selon ses voisines.
 static func _axe(carte: Dictionary, p: Vector3i) -> float:
-	if _cloison(carte, p + Vector3i(1, 0, 0)) or _cloison(carte, p + Vector3i(-1, 0, 0)):
+	if cloison(carte, p + Vector3i(1, 0, 0)) or cloison(carte, p + Vector3i(-1, 0, 0)):
 		return 0.0
 	return PI / 2.0
 
@@ -102,11 +183,11 @@ static func _axe(carte: Dictionary, p: Vector3i) -> float:
 static func _mur(n: Node3D, carte: Dictionary, p: Vector3i, style: String, enneige: bool) -> void:
 	var voisins: Array[Vector2i] = []
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		if _cloison(carte, p + Vector3i(d.x, d.y, 0)):
+		if cloison(carte, p + Vector3i(d.x, d.y, 0)):
 			voisins.append(d)
 	var haut: float = {"blindage": 2.42, "coque": 2.03}.get(style, 2.24)
 	var neige := enneige and style in ["bois", "brique", "beton", "gres"] \
-		and not _cloison(carte, p + Vector3i(0, 0, 1))
+		and not cloison(carte, p + Vector3i(0, 0, 1))
 	var droit := voisins.is_empty() or (voisins.size() == 2 and voisins[0] == -voisins[1])
 	if droit:
 		var lacet := 0.0 if voisins.is_empty() or voisins[0].x != 0 else PI / 2.0
@@ -125,8 +206,8 @@ static func _mur(n: Node3D, carte: Dictionary, p: Vector3i, style: String, ennei
 	# Dans un massif, les quarts de case entourés de murs sont comblés.
 	for sx: int in [-1, 1]:
 		for sy: int in [-1, 1]:
-			if _cloison(carte, p + Vector3i(sx, 0, 0)) and _cloison(carte, p + Vector3i(0, sy, 0)) \
-					and _cloison(carte, p + Vector3i(sx, sy, 0)):
+			if cloison(carte, p + Vector3i(sx, 0, 0)) and cloison(carte, p + Vector3i(0, sy, 0)) \
+					and cloison(carte, p + Vector3i(sx, sy, 0)):
 				poser(n, "plein_" + style, Vector3(sx * 0.375, 0, sy * 0.375))
 
 
@@ -140,6 +221,10 @@ static func case(n: Node3D, carte: Dictionary, p: Vector3i, biome: String, nuit:
 	var roc := {"roche": "glace"} if biome == "fosse" else {}
 	var quart := rng.randi() % 4 * PI / 2.0
 	var libre := rng.randf() * TAU
+	var ruines: Dictionary = carte.get("ruines", {})
+	if o in [Carte.Obj.RIEN, Carte.Obj.EPAVE] and ruines.has(Carte.index(carte, p)):
+		_ruine(n, carte, p, ruines[Carte.index(carte, p)], biome, rng, o == Carte.Obj.EPAVE)
+		return
 	match o:
 		Carte.Obj.MUR:
 			_mur(n, carte, p, style[0], enneige)

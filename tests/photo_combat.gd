@@ -82,6 +82,7 @@ func _derouler() -> void:
 		for id: int in vue._persos:
 			vue._persos[id].visible = true
 	if _args.has("effets"):
+		print("scène prête à ", Time.get_ticks_msec() / 1000, " s")
 		_retirer(vue)
 		await _effets(combat, vue)
 		load("res://scripts/fermeture.gd").fermer(self)
@@ -105,37 +106,72 @@ func _derouler() -> void:
 	load("res://scripts/fermeture.gd").fermer(self)
 
 
-## Tirs, explosion et incendie pris sur le vif.
+## Tirs, explosion, murs abattus et incendie. À lancer avec --fixed-fps 15 : le temps avance alors
+## d'un quinzième de seconde par image, même si l'ordinateur met plus longtemps à la calculer.
 func _effets(combat: RefCounted, vue: Node3D) -> void:
 	load("res://jeu/options.gd").cinematiques = false
 	var soldats: Array = combat.unites_de(0, false)
 	var aliens: Array = combat.unites_de(1, false)
 	var carte: Dictionary = combat.e["carte"]
-	vue.distance = 15.0
-	vue.centrer(soldats[0]["p"] + Vector3i(0, -3, 0), true)
-	for i in 20:
-		await process_frame
-	var foyer: Vector3i = aliens[4]["p"] + Vector3i(2, 1, 0)
+	vue.distance = float(_args.get("recul", "15"))
+	# On vise le mur le plus proche devant l'équipe, pour voir la destruction.
+	var depart: Vector3i = soldats[0]["p"]
+	var mur := depart + Vector3i(0, -5, 0)
+	var ecart := 1e9
+	for y in range(maxi(1, depart.y - 14), depart.y - 3):
+		for x in range(maxi(1, depart.x - 9), mini(carte["w"] - 1, depart.x + 13)):
+			var p := Vector3i(x, y, 0)
+			var o := Carte.objet(carte, p)
+			if o in [Carte.Obj.MUR, Carte.Obj.GROS] and Carte.distance(p, depart) < ecart:
+				ecart = Carte.distance(p, depart)
+				mur = p
+	var milieu := (depart + mur) / 2 + Vector3i(0, -1, 0)
+	if _args.has("nu"):
+		milieu = mur # sans interface, cadré sur le mur qui va tomber
+		for enfant: Node in vue.get_parent().get_children():
+			if enfant is Control or enfant is CanvasLayer:
+				enfant.visible = false
+	vue.centrer(milieu, true)
+	vue.angle = float(_args.get("angle", str(vue.angle)))
+	vue.inclinaison = float(_args.get("pente", str(vue.inclinaison)))
+	var foyer: Vector3i = depart + Vector3i(4, -4, 0)
 	for d: Vector3i in [Vector3i.ZERO, Vector3i(1, 0, 0), Vector3i(0, 1, 0)]:
 		carte["feu"][Carte.index(carte, foyer + d)] = 3
 	vue._maj_feux()
-	for i in 40:
-		await process_frame
 	_retirer(vue)
-	var sons := ["tir", "electro", "resonance", "tir_lourd"]
+	for i in 3:
+		await process_frame
+	var sons := ["tir", "electro", "resonance", "tir"]
 	for i in 4:
-		var ev := {"mode": "juge", "de": soldats[i]["p"], "vers": aliens[i]["p"], "son": sons[i], "touche": i != 3}
+		var ev := {"mode": "juge", "de": soldats[i]["p"], "vers": aliens[i]["p"], "son": sons[i], "touche": i != 3,
+			"cible": aliens[i]["id"]}
 		vue._jouer_tir(ev, soldats[i], vue._persos[soldats[i]["id"]])
-	await create_timer(0.13).timeout
+	await _pose(3, 1)
+	for d: Vector3i in [Vector3i.ZERO, Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]:
+		combat._detruire(mur + d, {})
+	vue._exploser(mur, 2)
+	for ev: Dictionary in combat.vider() if combat.has_method("vider") else []:
+		pass
+	for d: Vector3i in [Vector3i.ZERO, Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0)]:
+		var o: int = carte.get("ruines", {}).get(Carte.index(carte, mur + d), 0)
+		if o != 0:
+			vue._demolir(mur + d, o)
+		vue._construire_case(mur + d)
+	await _pose(3, 2)
+	await _pose(9, 3)
+	# La fumée se dissipe : on accélère le temps plutôt que de calculer toutes les images.
+	Engine.max_physics_steps_per_frame = 24
+	Engine.time_scale = 3.0
+	await _pose(9, 4)
+	Engine.time_scale = 1.0
+
+
+func _pose(images: int, n: int) -> void:
+	for i in images:
+		await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("%s_1.png" % _args["sortie"])
-	vue._exploser(aliens[2]["p"], 2)
-	await create_timer(0.22).timeout
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("%s_2.png" % _args["sortie"])
-	await create_timer(1.1).timeout
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("%s_3.png" % _args["sortie"])
+	root.get_texture().get_image().save_png("%s_%d.png" % [_args["sortie"], n])
+	print("pose ", n, " à ", Time.get_ticks_msec() / 1000, " s")
 
 
 ## Pour chercher d'où vient un défaut d'image : --sans=torches, brume, halo ou lampes.

@@ -643,6 +643,7 @@ func _detruire(p: Vector3i, auteur: Dictionary) -> void:
 	if o in [Carte.Obj.MUR, Carte.Obj.GROS, Carte.Obj.GLACE, Carte.Obj.COQUE] and rng.randf() < 0.3:
 		reste = Carte.Obj.EPAVE
 	Carte.poser(carte, p, reste)
+	_noter_ruine(p, o)
 	_evt("case", {"p": p, "detruit": o})
 	e["lampes"] = e["lampes"].filter(func(l: Dictionary) -> bool: return l["p"] != p)
 	if proprietes.get("explosif", false):
@@ -650,6 +651,14 @@ func _detruire(p: Vector3i, auteur: Dictionary) -> void:
 	if proprietes.get("objectif", false):
 		e["objectifs"].erase(p)
 		_evt("objectif", {"p": p})
+
+
+## Garde la nature de ce qui a été détruit : l'affichage y pose les gravats, même après une reprise.
+func _noter_ruine(p: Vector3i, o: int) -> void:
+	var carte: Dictionary = e["carte"]
+	if not carte.has("ruines"):
+		carte["ruines"] = {}
+	carte["ruines"][Carte.index(carte, p)] = o
 
 
 func _exploser(centre: Vector3i, rayon: int, degats_: float, auteur: Dictionary) -> void:
