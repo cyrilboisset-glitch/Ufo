@@ -653,7 +653,8 @@ def echo():
         # Voiles de chair tombant des hanches.
         for z, lg, x0 in ((-0.055, 0.95, 0.055), (0.075, 1.05, 0.06), (0.01, 0.80, 0.105)):
             e.forme(voile(V((x0 * s, 1.34, z)), 0.085, lg, V((0.35 * s, 0, 1 if z > 0 else -1)) if abs(z) > 0.03 else V((s, 0, 0.1))), "peau", 260, 1, lambda p: poids_voile(e, p), 0.0012, 30, 1)
-    e.nodules([V((0, 1.76, -0.3))], 0.028)
+    q, n = e.sur((0, 1.76, -0.6), (0, 0, 1), -0.004)
+    e.relief(ellipsoide((0.020, 0.030, 0.014), q, 20, 14), "lueur", 0)
     eclats(e, t + V((0, 0.17, 0.05)), 0.33, 9, 0.055, "tete", 0.25)
     griffes(e, 0.08, 0.007, "chitine")
     return e
@@ -819,7 +820,7 @@ def architecte():
         par.update({"bras" + c: "poitrine", "avant" + c: "bras" + c, "main" + c: "avant" + c})
     ch = tentacules(os_, par, 8, (0, 0, 0.06), 0.13, 1.30, 0.10, 0.20, "bassin")
     e = Etre("architecte", os_, par, {"poitrine": 1.5, "bassin": 1.3})
-    palette(e, "#22122c", "#5e3a72", "#150a1d", "#b08a58", "#d24dff", "#8a6684", "ocelles", "#c09a5c", 0.65, 64.0)
+    palette(e, "#22122c", "#5e3a72", "#150a1d", "#b08a58", "#d24dff", "#8a6684", "reseau", "#1c0c26", 0.62, 64.0)
     # Jambes humaines écrasées dans le bassin, le bas du corps est fait de tentacules.
     for c, s in COTES:
         h_ = V((0.10 * s, 1.30, 0.04))
@@ -866,10 +867,10 @@ def architecte():
         e.plaque([(co.lerp(po, 0.08), ax), (co.lerp(po, 0.92), -ax), (co, d)], 0.008, 0.016, 1, triangles=170, ilot=co.lerp(po, 0.5) + d * 0.15, poids="avant" + c)
         e.veine([ep.lerp(co, 0.5) + V((0.08 * s, 0, -0.2)), co + V((0, 0.12, -0.3)), co.lerp(po, 0.4) + V((-0.02 * s, 0, -0.3)), po + V((0, 0.04, -0.3))], 0.0065)
         # Seconde paire de bras, repliée sur la poitrine.
-        q = [V((0.20 * s, 1.72, -0.06)), V((0.34 * s, 1.52, -0.16)), V((0.24 * s, 1.44, -0.30)), V((0.09 * s, 1.52, -0.36))]
-        e.forme(corde(q, [0.040, 0.030, 0.024, 0.014], 14), "peau", 150, 1, "poitrine", 0.003, 30, 1)
+        q = [V((0.07 * s, 1.70, 0.0)), V((0.22 * s, 1.70, -0.05)), V((0.34 * s, 1.52, -0.16)), V((0.24 * s, 1.44, -0.30)), V((0.09 * s, 1.52, -0.36))]
+        e.forme(corde(q, [0.050, 0.044, 0.032, 0.025, 0.015], 14), "peau", 190, 1, "poitrine", 0.003, 30, 1)
         for k in range(3):
-            e.forme(corde([q[3] + V((0.01 * s, 0, 0)), q[3] + V((-0.03 * s, 0.03 * (k - 1), -0.035)), q[3] + V((-0.055 * s, 0.045 * (k - 1), -0.02))], [0.010, 0.008, 0.001], 8), "os", 34, 2, "poitrine", 0.0008, 60, 1)
+            e.forme(corde([q[4] + V((0.01 * s, 0, 0)), q[4] + V((-0.03 * s, 0.03 * (k - 1), -0.035)), q[4] + V((-0.055 * s, 0.045 * (k - 1), -0.02))], [0.010, 0.008, 0.001], 8), "os", 34, 2, "poitrine", 0.0008, 60, 1)
         for k in range(5):
             y = 1.92 - 0.082 * k
             e.veine([V((0.055 * s, y - 0.05, -0.5)), V((0.15 * s, y - 0.01, -0.5)), V((0.25 * s, y + 0.03, -0.2))], 0.0060, tronc=True)

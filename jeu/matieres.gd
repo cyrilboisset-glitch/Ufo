@@ -359,6 +359,7 @@ static func _projete(nom: String, objet: bool) -> ShaderMaterial:
 	m.set_shader_parameter("metal", d[4])
 	m.set_shader_parameter("force", d[5])
 	m.set_shader_parameter("objet", objet)
+	m.set_shader_parameter("ampleur", 1.0 if nom in ["roche", "roche_rouge"] else 0.0)
 	_decor(m, 0.25 if nom in PROPRES else 1.0, not nom in PROPRES)
 	return m
 

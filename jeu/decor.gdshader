@@ -11,6 +11,7 @@ uniform float rugosite = 1.0;
 uniform float metal = 0.0;
 uniform float force = 1.0;
 uniform bool objet = false;
+uniform float ampleur = 0.0; // grandes surfaces : une deuxième échelle casse la répétition
 
 #include "res://jeu/surface.gdshaderinc"
 
@@ -53,7 +54,18 @@ void fragment() {
 		n += vec3(t.x * s.z, t.y, 0.0) * w.z;
 	}
 	float k = 1.0 / (w.x * step(0.02, w.x) + w.y * step(0.02, w.y) + w.z * step(0.02, w.z));
-	c *= k * teinte * COLOR.rgb;
+	c *= k;
+	if (ampleur > 0.0) {
+		vec2 q = (monde.xz + monde.y * vec2(0.6, 0.4)) * echelle;
+		vec3 moyenne = textureLod(couleurs, vec2(0.5), 12.0).rgb;
+		vec3 g1 = texture(couleurs, mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * q * 0.23).rgb;
+		vec3 g2 = texture(couleurs, mat2(vec2(0.28, 0.96), vec2(-0.96, 0.28)) * q * 0.61).rgb;
+		vec3 v = (g1 / moyenne) * mix(vec3(1.0), g2 / moyenne, 0.7);
+		c = mix(c, moyenne, 0.35 * ampleur) * mix(vec3(1.0), v, 0.85 * ampleur);
+		// Veines ocre et froides.
+		c *= mix(vec3(1.10, 1.0, 0.88), vec3(0.90, 0.98, 1.10), texture(bruit, monde.xz * 0.035).g);
+	}
+	c *= teinte * COLOR.rgb;
 	o *= k;
 	// Relief ajouté à la normale du modèle, dans le même repère que la projection.
 	vec3 nv;
