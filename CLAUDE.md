@@ -6,8 +6,8 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 ## État
 - Le 2026-12-23, l'utilisateur a demandé : « Code le jeu en entier ». La règle « une phase à la
   fois » de `PROMPT.md` est levée.
-- Phases 1 à 7 codées et essayées sur Linux avec rendu logiciel. **Jamais lancé sur Windows, ni
-  sur un vrai téléphone ou une vraie tablette** : images/s, sons et commandes à vérifier.
+- Phases 1 à 7 codées et essayées sur Linux avec rendu logiciel. Lancé par l'utilisateur sur son
+  téléphone Android ; **jamais sur Windows** : images/s, sons et commandes à vérifier.
 - Le 2026-12-24, refonte des graphismes demandée (« Améliore les graphisme au max ») : modèles,
   textures, décors, effets, portraits. Le poids en images/s de ces ajouts n'est pas mesuré.
 - Le 2026-12-25, tout refait (« Refais les graphismes »). Comparé à la version précédente, mêmes
@@ -29,10 +29,12 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   mêmes scènes, 0.6 puis 0.7 : ville en Moyen 8,3 → 9,5 M de triangles ; ville sur mobile 1,59 → 1,67 M ;
   nid sur mobile 1,00 → 1,20 M. Textures chargées sur Android : 86 Mo en ville, 48 Mo dans le nid (calcul
   d'après les fichiers, pas mesuré sur un appareil). En Équilibré, la 3D passe de 720 à 1080 lignes.
-- Le 2026-12-26, **la 0.7 a planté sur le téléphone de l'utilisateur** (« Il plente »), sans qu'on sache
-  à quelle étape. Non reproduit ici. Version 0.7.1 : sur téléphone, matières et effets simples en
-  Équilibré comme en 0.6, plus de MSAA, globe réduit, et un garde-fou (`scripts/garde.gd`). À confirmer
-  sur l'appareil.
+- Le 2026-12-26, **la 0.7 a planté sur le téléphone de l'utilisateur** (« Il plente »). La trace Android
+  qu'il a envoyée désigne le son : les boucles (musiques, ambiances) avaient `loop_end` égal au nombre
+  d'échantillons, or il est compris dans la boucle. Le moteur lisait donc un échantillon hors du son.
+  La faute datait de la première version. Corrigée en 0.7.2 ; à confirmer sur l'appareil.
+  La 0.7.1 avait, à tort, accusé les graphismes : ses précautions (matières simples en Équilibré, pas de
+  MSAA, globe réduit) restent en place tant que la 0.7.2 n'est pas confirmée.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -90,6 +92,10 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Shaders du jeu : `peau`, `cheveux`, `oeil`, `tenue`, `alien`, `decor` (textures projetées sur trois
   axes), `decor_photo`, `feuillage`. `surface.gdshaderinc` ajoute saleté, neige, sable et pluie selon
   le décor ; réglage par `Matieres.climat`.
+- Lire une trace Android : le moteur exporté n'a pas de noms de fonctions. Vérifier que le « BuildId »
+  est celui de l'APK, puis désassembler l'adresse #00 (`capstone`) et la comparer au code de Godot
+  (étiquette `4.8-stable`). Le pilote son d'Android est `platform/android/audio_driver_opensl.cpp`.
+- Fautes de mémoire dans le son : `valgrind godot --headless --path . -s tests/essai_son.gd`.
 - Plantages sur téléphone : `scripts/garde.gd` pose un témoin tant que le jeu est à l'écran. S'il reste,
   niveau Léger et écran « Arrêt du jeu » (version, étape, appareil, dernières erreurs) ; au deuxième arrêt
   de suite, `user://override.cfg` fait démarrer en OpenGL. Actif sur mobile, ou avec `++ --garde`.

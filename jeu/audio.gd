@@ -115,7 +115,8 @@ func _wav(echantillons: PackedFloat32Array, hz: int, boucle: bool = false) -> Au
 	flux.data = octets
 	if boucle:
 		flux.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		flux.loop_end = echantillons.size()
+		# Dernier échantillon compris : un de plus, et le moteur lit hors du son (le téléphone plante).
+		flux.loop_end = echantillons.size() - 1
 	return flux
 
 

@@ -30,11 +30,25 @@ var _releve := Releve.new()
 func _init() -> void:
 	OS.add_logger(_releve)
 	Matieres.petit = true
+	_boucles()
 	_modeles()
 	for biome: String in MISSIONS:
 		_milieu(biome)
 	OS.remove_logger(_releve)
 	terminer()
+
+
+## Une boucle qui finit après le dernier échantillon fait planter Android.
+func _boucles() -> void:
+	var audio: Node = preload("res://jeu/audio.gd").new()
+	var noms := ["musique_calme", "musique_tension", "musique_combat", "ambiance_vent", "ambiance_pluie",
+		"ambiance_sirene", "ambiance_industrie", "ambiance_organique"]
+	for nom: String in noms:
+		var son: AudioStreamWAV = audio.son(nom)
+		verifier(son.loop_mode != AudioStreamWAV.LOOP_DISABLED and son.loop_end < son.data.size() / 2,
+			"boucle de %s dans le son" % nom)
+	audio.get("_ambiance").free() # pas encore placé dans l'arbre : à libérer à part
+	audio.free()
 
 
 func _modeles() -> void:
