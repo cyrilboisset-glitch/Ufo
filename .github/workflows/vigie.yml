@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/installer-godot
       - run: bash outils/ci/tests.sh
 
   web:
@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/installer-godot
         with:
           modeles: web_nothreads_release.zip
       - name: Construire
@@ -75,7 +75,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/installer-godot
         with:
           modeles: windows_release_x86_64.exe
       - name: Construire
@@ -99,7 +99,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/installer-godot
         with:
           modeles: android_release.apk
       - name: Compléter les outils Android
@@ -133,7 +133,7 @@ jobs:
         essai: [campagne, jeu, strategie, combats]
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/godot
+      - uses: ./.github/actions/installer-godot
       - name: Campagne complète
         if: matrix.essai == 'campagne'
         run: godot --headless --path . -s tests/partie_complete.gd -- veteran 2
