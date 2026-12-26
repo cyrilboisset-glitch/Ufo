@@ -16,6 +16,7 @@ const Strategie := preload("res://jeu/strategie.gd")
 const CombatEcran := preload("res://jeu/combat_ecran.gd")
 
 const Fermeture := preload("res://scripts/fermeture.gd")
+const Garde := preload("res://scripts/garde.gd")
 const Matieres := preload("res://jeu/matieres.gd")
 const Materiaux := preload("res://scripts/vitrine/materiaux.gd")
 const VITRINE := "res://scenes/vitrine.tscn"
@@ -43,6 +44,11 @@ func _ready() -> void:
 	# La scène de démonstration a pu changer le rendu 3D.
 	get_viewport().scaling_3d_scale = 1.0
 	Options.charger()
+	Garde.demarrer()
+	if Garde.rapport != "":
+		# Le jeu s'est arrêté tout seul : les graphismes les plus légers.
+		Options.qualite = "mobile_leger"
+		Options.enregistrer()
 	Matieres.adapter(niveau_qualite())
 	# Le bouton « retour » d'Android ouvre le menu au lieu de fermer le jeu.
 	get_tree().quit_on_go_back = false
@@ -54,6 +60,22 @@ func _ready() -> void:
 	UI.charger_symboles()
 	UI.appliquer_theme(Options.taille_texte)
 	titre()
+	if Garde.rapport != "":
+		_signaler_arret()
+
+
+func _signaler_arret() -> void:
+	var texte := "Le jeu s'est arrêté tout seul la dernière fois. J'ai mis les graphismes au niveau Léger."
+	if Garde.secourir():
+		texte += "\nFerme le jeu et rouvre-le : il essaiera un autre mode d'affichage."
+	texte += "\nEnvoie une capture de cet écran pour que le problème soit corrigé."
+	var calque := CanvasLayer.new()
+	calque.layer = 8
+	add_child(calque)
+	var f := UI.fenetre("Arrêt du jeu", calque.queue_free, 720, 520)
+	calque.add_child(f[0])
+	f[1].add_child(UI.texte(texte, UI.AMBRE, 1.0, true))
+	f[1].add_child(UI.texte(Garde.rapport, UI.TEXTE, 0.9, true))
 
 
 func _choisir_qualite() -> void:
@@ -142,6 +164,7 @@ func titre() -> void:
 	audio.humeur("calme")
 	audio.ambiance("")
 	_creer_menu(false)
+	Garde.etape("écran titre")
 
 
 func ouvrir_pause() -> void:
@@ -204,6 +227,7 @@ func charger(nom: String) -> void:
 
 
 func _strategie() -> void:
+	Garde.etape("globe et base")
 	var s := Strategie.new()
 	_changer(s)
 	s.sauvegarder = sauver
@@ -250,13 +274,20 @@ func _ecran_combat() -> void:
 	c.ouvrir_menu = ouvrir_pause
 	c.termine.connect(_retour_de_mission, CONNECT_DEFERRED)
 	Matieres.adapter(niveau_qualite())
+	var lieu: String = "%s, %s, %s" % [combat.e["type"], combat.e["biome"], Options.qualite]
+	Garde.etape("chargement du combat (%s)" % lieu)
 	c.demarrer(combat, audio, niveau_qualite())
+	Garde.etape("combat chargé, avant la première image (%s)" % lieu)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	Garde.etape("en combat (%s)" % lieu)
 
 
 func _retour_de_mission() -> void:
 	var rapport: Dictionary = campagne.appliquer_bilan(mission, combat.bilan())
 	combat = null
 	mission = -1
+	Garde.reussite()
 	_strategie()
 	ecran.rapport_mission(rapport)
 	ecran.traiter(campagne.prendre_evenements())
@@ -288,8 +319,12 @@ func _notification(quoi: int) -> void:
 	# Fermeture de la fenêtre ou application mise en arrière-plan : on enregistre.
 	if quoi == NOTIFICATION_WM_CLOSE_REQUEST or quoi == NOTIFICATION_APPLICATION_PAUSED:
 		sauver()
+		if quoi == NOTIFICATION_APPLICATION_PAUSED:
+			Garde.pause()
 		if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
 			Fermeture.fermer(get_tree())
+	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
+		Garde.reprise()
 	elif quoi == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if menu and menu.en_jeu:
 			_fermer_menu()

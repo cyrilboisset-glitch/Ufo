@@ -86,7 +86,7 @@ static func _image(nom: String) -> ImageTexture:
 	if not _images.has(nom):
 		var i := Image.new()
 		i.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://textures/%s.img" % nom))
-		if Matieres.petit and i.get_width() > 2048:
+		if (Matieres.petit or Matieres.etc) and i.get_width() > 2048:
 			i.resize(2048, 1024, Image.INTERPOLATE_BILINEAR)
 		i.generate_mipmaps()
 		_images[nom] = ImageTexture.create_from_image(i)

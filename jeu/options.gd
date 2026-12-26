@@ -30,6 +30,8 @@ static func charger() -> void:
 	if f.load(CHEMIN) != OK:
 		return
 	qualite = f.get_value("image", "qualite", "")
+	if OS.has_feature("mobile") and f.get_value("image", "version", "") != ProjectSettings.get_setting("application/config/version", "?"):
+		qualite = ""
 	for cle: String in VOLUMES:
 		volumes[cle] = f.get_value("son", cle, volumes[cle])
 	taille_texte = f.get_value("interface", "taille_texte", 1.0)
@@ -42,6 +44,7 @@ static func charger() -> void:
 static func enregistrer() -> void:
 	var f := ConfigFile.new()
 	f.set_value("image", "qualite", qualite)
+	f.set_value("image", "version", ProjectSettings.get_setting("application/config/version", "?"))
 	for cle: String in VOLUMES:
 		f.set_value("son", cle, volumes[cle])
 	f.set_value("interface", "taille_texte", taille_texte)

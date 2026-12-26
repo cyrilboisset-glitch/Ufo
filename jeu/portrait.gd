@@ -2,6 +2,7 @@
 extends Control
 
 const Personnage := preload("res://jeu/personnage.gd")
+const Matieres := preload("res://jeu/matieres.gd")
 
 var graine := -1
 
@@ -17,7 +18,11 @@ func _init(graine_: int = 0, taille: float = 52.0) -> void:
 	var cote := clampi(int(taille * 2.5), 128, 256)
 	_vue.size = Vector2i(cote, cote)
 	_vue.own_world_3d = true
-	_vue.msaa_3d = Viewport.MSAA_4X
+	# Sur téléphone, pas de MSAA (certains pilotes plantent) : on calcule l'image deux fois plus grande.
+	if Matieres.etc:
+		_vue.size *= 2
+	else:
+		_vue.msaa_3d = Viewport.MSAA_4X
 	_vue.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_vue)
 	var env := Environment.new()

@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Compression := preload("res://jeu/compression.gd")
+const Garde := preload("res://scripts/garde.gd")
 
 const ATTENTE_MAX := 20000 # ms
 
@@ -12,6 +13,7 @@ static func fermer(arbre: SceneTree, code: int = 0) -> void:
 	if arbre.has_meta("fermeture"):
 		return
 	arbre.set_meta("fermeture", true)
+	Garde.pause() # fermeture voulue : pas un plantage
 	arbre.paused = false
 	for n in arbre.root.get_children():
 		n.queue_free()

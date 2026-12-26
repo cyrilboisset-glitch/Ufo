@@ -122,6 +122,7 @@ static var _abri: ImageTexture
 static var _abri_dims := Vector3(1, 1, 0)
 static var _propre := Vector4()
 static var _vernis: Shader
+static var _cheveux_sobres: Shader
 static var _textures := {}
 static var _materiaux := {}
 static var _sols: Array = []
@@ -357,11 +358,20 @@ static func oeil(iris: Color) -> ShaderMaterial:
 
 
 ## surface : « meches », « ras », « boucles » ou « cils ».
+## Sans MSAA, l'« alpha to coverage » ne sert à rien, et beaucoup de puces de téléphone n'ont pas
+## la fonction qui l'accompagne : on le retire.
+static func _cheveux_telephone() -> Shader:
+	if _cheveux_sobres == null:
+		_cheveux_sobres = Shader.new()
+		_cheveux_sobres.code = CHEVEUX.code.replace(", alpha_to_coverage_and_one", "")
+	return _cheveux_sobres
+
+
 static func cheveux(surface: String, couleur: Color) -> ShaderMaterial:
 	var cle := "cheveux %s %s" % [surface, couleur.to_html()]
 	if not _materiaux.has(cle):
 		var m := ShaderMaterial.new()
-		m.shader = CHEVEUX
+		m.shader = _cheveux_telephone() if etc else CHEVEUX
 		var canal: int = {"ras": 1, "boucles": 2}.get(surface, 0)
 		m.set_shader_parameter("dessin", texture("ras" if canal > 0 else "cheveux"))
 		m.set_shader_parameter("canal", canal)

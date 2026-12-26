@@ -29,6 +29,10 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   mêmes scènes, 0.6 puis 0.7 : ville en Moyen 8,3 → 9,5 M de triangles ; ville sur mobile 1,59 → 1,67 M ;
   nid sur mobile 1,00 → 1,20 M. Textures chargées sur Android : 86 Mo en ville, 48 Mo dans le nid (calcul
   d'après les fichiers, pas mesuré sur un appareil). En Équilibré, la 3D passe de 720 à 1080 lignes.
+- Le 2026-12-26, **la 0.7 a planté sur le téléphone de l'utilisateur** (« Il plente »), sans qu'on sache
+  à quelle étape. Non reproduit ici. Version 0.7.1 : sur téléphone, matières et effets simples en
+  Équilibré comme en 0.6, plus de MSAA, globe réduit, et un garde-fou (`scripts/garde.gd`). À confirmer
+  sur l'appareil.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -86,6 +90,14 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Shaders du jeu : `peau`, `cheveux`, `oeil`, `tenue`, `alien`, `decor` (textures projetées sur trois
   axes), `decor_photo`, `feuillage`. `surface.gdshaderinc` ajoute saleté, neige, sable et pluie selon
   le décor ; réglage par `Matieres.climat`.
+- Plantages sur téléphone : `scripts/garde.gd` pose un témoin tant que le jeu est à l'écran. S'il reste,
+  niveau Léger et écran « Arrêt du jeu » (version, étape, appareil, dernières erreurs) ; au deuxième arrêt
+  de suite, `user://override.cfg` fait démarrer en OpenGL. Actif sur mobile, ou avec `++ --garde`.
+- Pour chercher une faute graphique de téléphone : SwiftShader (lit l'ETC2 tel quel) avec
+  `outils/essais/surface_xlib.c` et `--gpu-validation`. Ses couleurs sont délavées : juger l'image avec
+  lavapipe. MSAA et « alpha to coverage » déclenchaient des fautes : retirés sur Android.
+- Après un redémarrage de la machine, Godot peut s'arrêter sur « Illegal instruction » : vieux cache
+  Mesa. Lancer avec `MESA_SHADER_CACHE_DISABLE=true`.
 - Captures du rendu Mobile sans carte graphique : passer par `outils/essais/sans_demi_precision.c`, sinon
   le pilote logiciel perd le soleil (constaté aussi sur une scène Godot vide). Avec elle, les réglages
   mobiles sont équilibrés de jour et de nuit.

@@ -1,6 +1,7 @@
 ## Vitrine : un soldat, un Arrivant ou une arme en 3D, à tourner du doigt ou à la souris.
 extends Control
 
+const Matieres := preload("res://jeu/matieres.gd")
 const Personnage := preload("res://jeu/personnage.gd")
 const UI := preload("res://jeu/ui.gd")
 
@@ -30,7 +31,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	_vue.own_world_3d = true
-	_vue.msaa_3d = Viewport.MSAA_4X
+	if not Matieres.etc: # voir jeu/portrait.gd
+		_vue.msaa_3d = Viewport.MSAA_4X
 	_vue.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_vue)
 	_vue.add_child(_pivot)
