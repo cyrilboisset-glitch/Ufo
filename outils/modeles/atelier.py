@@ -678,17 +678,7 @@ class Ouvrage:
             bpy.ops.object.join()
         tout.name = "tout"
         self._faces_cachees(tout, {i for i, g in enumerate(groupes) if g in self.amovibles})
-        while tout.data.uv_layers:
-            tout.data.uv_layers.remove(tout.data.uv_layers[0])
-        tout.data.uv_layers.new(name="UVMap")
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.quads_convert_to_tris()
-        bpy.ops.uv.smart_project(angle_limit=math.radians(72), island_margin=marge, area_weight=0.4)
-        bpy.ops.uv.select_all(action="SELECT")
-        bpy.ops.uv.average_islands_scale()
-        bpy.ops.uv.pack_islands(margin=marge, rotate=True)
-        bpy.ops.object.mode_set(mode="OBJECT")
+        deplier(tout, taille)
         tout.data.shade_smooth()
         t0 = time.time()
         if os.environ.get("VIGIE_CHRONO"):
@@ -809,6 +799,109 @@ class Ouvrage:
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[l] != valeur], context="FACES")
         bm.to_mesh(o.data)
         bm.free()
+
+
+def deplier(o, taille, marge=2):
+    """Déplie en grandes surfaces continues : moins de morceaux, donc plus de détail pour la même image."""
+    import xatlas
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges[:])
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data)
+    bm.free()
+    me = o.data
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    me.uv_layers.new(name="UVMap")
+    n, m = len(me.vertices), len(me.polygons)
+    pts, tri = np.empty(n * 3, np.float32), np.empty(m * 3, np.int32)
+    me.vertices.foreach_get("co", pts)
+    me.loops.foreach_get("vertex_index", tri)
+    pts, tri = pts.reshape(-1, 3), tri.reshape(-1, 3)
+    poids = _importance(pts, tri)
+    at = xatlas.Atlas()
+    lots = [np.flatnonzero(poids == k) for k in np.unique(poids)]
+    for l in lots:  # même forme, agrandie ou réduite selon ce qu'elle mérite
+        at.add_mesh(pts * float(poids[l[0]]), tri[l].astype(np.uint32))
+    c, q = xatlas.ChartOptions(), xatlas.PackOptions()
+    c.max_cost, c.max_iterations = 12.0, 4
+    c.normal_deviation_weight, c.normal_seam_weight, c.roundness_weight, c.straightness_weight = 0.6, 0.6, 0.01, 1.5
+    q.resolution, q.padding, q.create_image, q.rotate_charts, q.bilinear = taille, marge, False, True, True
+    # Le plus grand grossissement qui tient dans une seule image.
+    bas, haut, bon = 100.0, 4000.0, None
+    for _ in range(10):
+        q.texels_per_unit = (bas + haut) / 2
+        at.generate(c, q)
+        if at.atlas_count == 1 and max(at.width, at.height) <= taille:
+            bas = q.texels_per_unit
+            bon = [(at[k][1].copy(), np.array(at[k][2], np.float32) * (at.width / taille, at.height / taille)) for k in range(len(lots))]
+        else:
+            haut = q.texels_per_unit
+    uv = np.zeros((m, 3, 2), np.float32)
+    for l, (ind, coin) in zip(lots, bon):
+        uv[l] = coin[ind]
+    me.uv_layers[0].data.foreach_set("uv", uv.reshape(-1))
+    print("dépliage : %.2f pixels par mm sur le visible, %.2f en moyenne, %d morceaux" % (bas / 1000, densite(o, taille) / 1000, at.chart_count), flush=True)
+
+
+def _importance(pts, tri):
+    """Part de pixels de chaque face : peu pour l'intérieur des plaques et les semelles, plus pour ce qu'on voit d'en haut."""
+    ab = BVHTree.FromPolygons([Vector(p) for p in pts], tri.tolist())
+    a, b, c = pts[tri[:, 0]], pts[tri[:, 1]], pts[tri[:, 2]]
+    nor = np.cross(b - a, c - a)
+    nor /= np.linalg.norm(nor, axis=1, keepdims=True) + 1e-12
+    cen = (a + b + c) / 3
+    nd = 60
+    z = 1 - 2 * (np.arange(nd) + 0.5) / nd
+    an = np.arange(nd) * 2.39996
+    dirs = np.stack([np.sqrt(1 - z * z) * np.cos(an), np.sqrt(1 - z * z) * np.sin(an), z], axis=1)
+    dirs = dirs[z > -0.55]  # personne ne regarde un soldat depuis le sol
+    vd = [Vector(d) for d in dirs]
+    face = nor @ dirs.T
+    libre = np.zeros(len(tri))
+    for i in range(len(tri)):
+        p = Vector(cen[i] + nor[i] * 0.001)
+        for k in np.flatnonzero(face[i] > 0.05):
+            if ab.ray_cast(p, vd[k], 0.6)[0] is None:
+                libre[i] += face[i, k]
+    libre /= len(dirs) / 4
+    # Pièces séparées : celles du haut du corps comptent davantage.
+    _, inv = np.unique(np.round(pts, 5), axis=0, return_inverse=True)
+    t = inv.reshape(-1)[tri]
+    g = np.arange(t.max() + 1)
+    while True:
+        q = g.copy()
+        for u, v in ((0, 1), (1, 2), (2, 0)):
+            np.minimum.at(q, t[:, u], g[t[:, v]])
+            np.minimum.at(q, t[:, v], g[t[:, u]])
+        q = q[q]
+        if (q == g).all():
+            break
+        g = q
+    gt = g[t[:, 0]]
+    n = np.bincount(gt, minlength=len(g))
+    h = np.bincount(gt, cen[:, 2], len(g)) / np.maximum(n, 1)
+    haut = pts[:, 2].max()
+    r = np.where((h > haut * 0.70)[gt], 1.3, 1.0)
+    # Voisinage lissé, pour ne pas découper une plaque en confettis.
+    for _ in range(3):
+        som = np.bincount(t.reshape(-1), np.repeat(libre, 3), len(g)) / np.maximum(np.bincount(t.reshape(-1), minlength=len(g)), 1)
+        libre = 0.4 * libre + 0.6 * som[t].mean(axis=1)
+    return np.where(libre < 0.20, 0.45, r)
+
+
+def densite(o, taille):
+    """Pixels par mètre de surface."""
+    me = o.data
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[0].data.foreach_get("uv", uv)
+    uv = uv.reshape(-1, 3, 2)
+    a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    s = np.empty(len(me.polygons), np.float32)
+    me.polygons.foreach_get("area", s)
+    return math.sqrt(float(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum()) / 2 / float(s.sum())) * taille
 
 
 HALO = False  # Arrivants : la lueur (canal bleu) diffuse dans la peau voisine

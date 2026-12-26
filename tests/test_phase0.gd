@@ -25,7 +25,8 @@ func _init() -> void:
 	_verifier(Mesures.resumer(PackedFloat64Array())["images"] == 0, "aucune image")
 
 	_verifier(Array(Qualite.compatibles(niveaux, "gl_compatibility", true)) == ["mobile_beau", "mobile_equilibre", "mobile_leger"], "niveaux mobiles")
-	_verifier(is_equal_approx(Qualite.echelle_3d(niveaux["mobile_equilibre"], Vector2i(2532, 1170)), 720.0 / 1170.0), "3D réduite sur grand écran")
+	var lignes: float = niveaux["mobile_equilibre"]["petit_cote_3d"]
+	_verifier(lignes < 1170.0 and is_equal_approx(Qualite.echelle_3d(niveaux["mobile_equilibre"], Vector2i(2532, 1170)), lignes / 1170.0), "3D réduite sur grand écran")
 	_verifier(Qualite.echelle_3d(niveaux["mobile_beau"], Vector2i(800, 480)) == 1.0, "3D jamais agrandie")
 	_verifier(Qualite.echelle_3d(niveaux["ultra"], Vector2i(3840, 2160)) == 1.0, "PC en pleine résolution")
 	_verifier(InterfaceTactile.facteur_interface(Vector2i(1170, 2532), 3.0) == 3.0, "boutons sur téléphone")

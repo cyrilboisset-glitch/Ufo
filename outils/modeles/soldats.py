@@ -683,11 +683,11 @@ def manteau(s, veste, pantalon):
     def poids(p):
         import numpy as np
         w = np.zeros(len(C.NOMS_OS))
-        t = max(0.0, min(1.0, (yt - 0.06 - p.y) / (yt - y1)))
-        d = 1 / (1 + math.exp(-p.x / 0.030))
-        w[C.NOMS_OS.index("bassin")] = 1 - 0.8 * t
-        w[C.NOMS_OS.index("cuisseD")] = 0.8 * t * d
-        w[C.NOMS_OS.index("cuisseG")] = 0.8 * t * (1 - d)
+        t = 0.97 * max(0.0, min(1.0, (yt - 0.05 - p.y) / 0.13))  # la cuisse levée emporte le pan
+        d = 1 / (1 + math.exp(-p.x / 0.022))
+        w[C.NOMS_OS.index("bassin")] = 1 - t
+        w[C.NOMS_OS.index("cuisseD")] = t * d
+        w[C.NOMS_OS.index("cuisseG")] = t * (1 - d)
         return w
     hd, ld = A.objet("pans", *pans(120, 30)), A.objet("pans_l", *pans(36, 7))
     A.subdiviser(hd, 1)
@@ -748,7 +748,7 @@ def chantier(s, veste):
     s.o.piece(hd, ld, MAT["gilet"], "corps", 2, "fixe")
     ab = A.arbre(veste)
     for y in (yt + 0.010, yt + 0.110):
-        s.dur(bande_taille(ab, y, 0.050, 0.002, 0.0135, 72), bande_taille(ab, y, 0.050, 0.002, 0.0135, 26), MAT["reflet"], 3, "corps", "fixe", bande=True)
+        s.dur(bande_taille(ab, y, 0.050, 0.002, 0.0135, 72), bande_taille(ab, y, 0.050, 0.002, 0.0195, 26), MAT["reflet"], 3, "corps", "fixe", bande=True)
     ab2 = A.arbre(hd)
     for sx in (1, -1):
         for z in (-1, 1):
@@ -759,7 +759,7 @@ def chantier(s, veste):
     s.dur(A.transformer(boite((0.050, 0.095, 0.026), (0, 0, 0), 0.006, 3), m), A.transformer(boite((0.050, 0.095, 0.026), (0, 0, 0), 0.004, 1), m), MAT["polymere"], 5, "bloc", "fixe")
     s.dur(tube([p + V((-0.014, 0.04, 0)), p + V((-0.016, 0.15, 0))], 0.0045, 8), None, MAT["polymere"], 5, "poitrine", "fixe")
     y = yt - 0.075
-    s.dur(bande_taille(ab, y + 0.022, 0.046, 0.006, 0.012, 72), bande_taille(ab, y + 0.022, 0.046, 0.006, 0.012, 24), MAT["cuir"], 4, "corps", "fixe", bande=True)
+    s.dur(bande_taille(ab, y + 0.022, 0.046, 0.006, 0.012, 72), bande_taille(ab, y + 0.022, 0.046, 0.006, 0.018, 24), MAT["cuir"], 4, "corps", "fixe", bande=True)
     for k, (a, t) in enumerate(((1.25, (0.10, 0.15, 0.045)), (-1.15, (0.085, 0.12, 0.05)))):
         p, n = s.pose((0.6 * math.sin(a), y - 0.055, -0.6 * math.cos(a)), (-math.sin(a), 0, math.cos(a)), 0.022, s.ab_tenue)
         s.poche(p, V((n.x, 0, n.z)).normalized(), t, MAT["cuir"], MAT["sangle"], 5, 0.30, graine=k, groupe="fixe")

@@ -23,6 +23,9 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   simulés, murs qui cassent en morceaux, gravats, toits et étages, façades, nid et Fosse refaits.
   Mesuré sur les mêmes scènes, 0.5 puis 0.6 (textures non compressées) : ville en Moyen 7,3 → 8,3 M de
   triangles ; ville sur mobile 1,43 → 1,60 M ; forêt 2,6 → 2,7 M ; nid 14,8 → 9,7 M.
+- Le 2026-12-25, version 0.7 (« Améliore encore les graphismes des personnages et des Arrivant. Les
+  dernières améliorations ne sont pas visibles sur smartphone. ») : rendu du téléphone plus net, Arrivants,
+  armures et civils refaits. MESURES_07
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -40,7 +43,7 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 ## Décisions
 - Mobile : niveaux Beau, Équilibré (par défaut) et Léger, objectifs 30, 30 et 60 images/s (choix
   provisoire). Pas de SDFGI, SSIL, SSAO, SSR ni brouillard volumétrique. La 3D est rendue en
-  résolution réduite, l'interface reste nette. Textures 512 partagées pour charger vite.
+  résolution réduite, l'interface reste nette. Sur le web, textures réduites pour charger vite.
 - Android : moteur de rendu Mobile (Vulkan). Web : Compatibilité, sans threads.
 - Le dépôt GitHub est public : n'y rien mettre de privé.
 - Godot 4.8 stable, GDScript typé, Forward+ ; niveau Bas en Compatibilité (second lancement).
@@ -58,8 +61,19 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - L'environnement cloud « ufo » autorise api.polyhaven.com et dl.polyhaven.org.
 - Troisième refonte des graphismes, le 2026-12-25 (« Refais les graphismes »).
 - Personnages : corps MakeHuman (CC0, paquet `anny`) habillés, sculptés puis cuits sur un modèle
-  léger par `outils/modeles/{corps,atelier,soldats,creatures}.py` → surfaces et textures `m_*`
+  léger par `outils/modeles/{corps,atelier,soldats,armures,etres}.py` → surfaces et textures `m_*`
   (`outils/installer_textures.py`). Prénoms accordés au visage (visage impair : femme).
+- Arrivants : sculptés en volume (`argile.py` : champ de distances, puis surface), espèces dans `etres.py`.
+  `poids.py` : un os n'agit que s'il est visible de l'intérieur du corps, sinon la main qui pend contre
+  la cuisse étire les plaques de hanche.
+- Armures (`armures.py`) : lignes, vis, peinture et marquages (`gravure.py`) sont des distances portées par
+  les sommets, dessinées par la matière. Deux pièces qui se recouvrent : couches et décalages différents.
+- Dépliage des textures (`atelier.deplier`, avec xatlas) : peu de pixels pour les faces cachées, davantage
+  pour le casque, les épaules et le sac, vus d'en haut.
+- Civils : trois tenues (`civil_`, `civil2_` manteau, `civil3_` chantier), choisies d'après le numéro.
+- Téléphone : sur Android, le jeu lit `textures_mobiles/*.etc` (ETC2 préparé par
+  `outils/textures_mobiles.gd`), pas `textures/`. Oublier de le relancer donne des modèles neufs avec
+  d'anciennes textures. `jeu/cadence.gd` baisse la finesse de la 3D si le téléphone rame.
 - Têtes (`outils/modeles/tetes.py`, morphologies dans `visages.py`) : modèles `tete_<h|f><1-8>`,
   un par visage. Cheveux et barbes (`outils/modeles/coiffures.py`) : bandes de mèches et couches de
   poils ras, modèles `cheveux_<tête>_<coupe>`. Installation : `outils/installer_tetes.py`.
@@ -82,7 +96,7 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   fine passe par `bande=True`, sinon l'usure des bords la blanchit. `_faces_cachees` retire ce qui ne se
   voit pas : 240 rayons, car 40 laissaient des trous sous les bretelles.
 - Fabrication en parallèle : deux ou trois cuissons à la fois au plus avec 15 Go de mémoire.
-- Mobile : la couleur des visages reste en 1024, les autres textures de personnages en 512.
+- Web : la couleur des visages reste en 1024, les autres textures de personnages en 512.
 - Effets (`jeu/effets.gd`) : planches de 64 images calculées par un simulateur de gaz
   (`outils/effets/fluide.py` → `textures/fx_*.img` : chaleur, lumière du haut, lumière de droite, opacité)
   et éclairées par `jeu/fluide.gdshaderinc`. `Effets.simple` (mobile, web et niveau Bas) en réduit le nombre.

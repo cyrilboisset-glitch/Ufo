@@ -38,6 +38,10 @@ func _init() -> void:
 
 
 func _modeles() -> void:
+	# Noms composés dans jeu/personnage.gd.
+	for sexe: String in ["h", "f"]:
+		for corps: String in ["civil_", "civil2_", "civil3_", "soldat_treillis_", "soldat_composite_", "soldat_egide_"]:
+			verifier(ResourceLoader.exists("res://modeles/%s%s.scn" % [corps, sexe]), "modèle %s%s" % [corps, sexe])
 	for f in DirAccess.get_files_at("res://modeles"):
 		if not f.ends_with(".scn"):
 			continue

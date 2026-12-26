@@ -203,14 +203,14 @@ def noeuds(k, coul, couleur2, couleur3):
     ecaille = k.lisse(k.bruit(60.0, 5.0, 0.7), 0.30, 0.40)
     coul = k.melange(k.math("MULTIPLY", k.math("MULTIPLY", t.node.outputs[1], dedans), k.math("MULTIPLY", ecaille, 0.9)), coul, t)
     # Rainures parallèles aux bords, lignes de panneaux.
-    r1 = k.lisse(k.math("ABSOLUTE", bx), 0.0024, 0.0011)
-    r2 = k.lisse(k.math("ABSOLUTE", by), 0.0024, 0.0011)
+    r1 = k.lisse(k.math("ABSOLUTE", bx), 0.0036, 0.0018)
+    r2 = k.lisse(k.math("ABSOLUTE", by), 0.0036, 0.0018)
     rainure = k.math("MULTIPLY", k.math("MAXIMUM", r1, r2), pose)
     # Vis : tête bombée, gorge, empreinte.
     r = k.math("SQRT", k.math("ADD", k.math("MULTIPLY", vx, vx), k.math("MULTIPLY", vy, vy)))
-    tete = k.math("MULTIPLY", k.lisse(r, 0.0052, 0.0044), pose)
-    gorge = k.math("MULTIPLY", k.lisse(k.math("ABSOLUTE", k.math("SUBTRACT", r, 0.0062)), 0.0016, 0.0006), pose)
-    trou = k.math("MULTIPLY", k.lisse(r, 0.0026, 0.0018), pose)
+    tete = k.math("MULTIPLY", k.lisse(r, 0.0070, 0.0060), pose)
+    gorge = k.math("MULTIPLY", k.lisse(k.math("ABSOLUTE", k.math("SUBTRACT", r, 0.0083)), 0.0022, 0.0008), pose)
+    trou = k.math("MULTIPLY", k.lisse(r, 0.0035, 0.0024), pose)
     # Fentes d'aération.
     nb = k.math("SUBTRACT", fz, 1.0)
     cadre = k.math("MULTIPLY", k.lisse(k.math("ABSOLUTE", fx), 1.0, 0.96), k.math("MULTIPLY", k.math("GREATER_THAN", fy, 0.0), k.math("LESS_THAN", fy, nb)))

@@ -13,7 +13,7 @@
 | Textures photographiées et ciels (liste ci-dessous) | Poly Haven, préparés par `outils/banques.py` | CC0 |
 | Autres textures (`textures/`) | calculées par `outils/matieres.py` | œuvre du projet |
 | Shaders, portraits | générés par le code de ce dépôt | œuvre du projet |
-| Blender 5.3 (module `bpy`), Pillow, NumPy | outils de fabrication seulement, non distribués | GPL, MIT-CMU, BSD |
+| Blender 5.3 (module `bpy`), Pillow, NumPy, Numba, SciPy, scikit-image, xatlas | outils de fabrication seulement, non distribués | GPL, MIT-CMU, BSD, MIT |
 | Bruitages, ambiances et musiques | synthétisés par `jeu/audio.gd` | œuvre du projet |
 | Textes, noms, cartes, règles | écrits pour ce projet | œuvre du projet |
 | Icône `icon.svg` | dessinée pour ce projet | œuvre du projet |

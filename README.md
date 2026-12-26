@@ -70,12 +70,13 @@ Les fichiers de `textures/` et `modeles/` sont dans le dépôt : rien à refaire
     python3 outils/effets/fluide.py textures feu 88 192
     python3 outils/effets/marques.py textures
 
-Personnages et Arrivants (sculptés finement, puis « cuits » sur un modèle léger ; environ une
-minute chacun). Il faut le dossier `data/mpfb2` du paquet Python `anny` (MakeHuman, CC0) :
+Personnages et Arrivants (sculptés finement, puis « cuits » sur un modèle léger ; deux à quatre
+minutes chacun). Il faut les modules `bpy`, `numba`, `scikit-image`, `scipy` et `xatlas`, et le dossier `data/mpfb2` du paquet Python `anny` (MakeHuman, CC0) :
 
     export VIGIE_CORPS=/chemin/anny/data/mpfb2 VIGIE_CACHE=/tmp/cache_corps VIGIE_TAILLE=2048
-    python outils/modeles/soldats.py /tmp/persos soldat_treillis_h   # et les autres noms de TOUS
-    python outils/modeles/creatures.py /tmp/persos arpenteur
+    python outils/modeles/armures.py /tmp/persos soldat_egide_h   # et les autres noms de TOUS
+    python outils/modeles/etres.py /tmp/persos arpenteur          # les huit Arrivants
+    python outils/modeles/etres.py --apercu /tmp/apercus arpenteur   # image rapide, sans cuisson
     python3 outils/installer_textures.py /tmp/persos 2048 1024
     godot --headless --path . -s outils/convertir.gd -- /tmp/persos
 
@@ -90,12 +91,18 @@ Globe (`bmng.jpg` du paquet `basemap-data`, `cities1000.json` du paquet `geoname
 
     python3 -I outils/terre.py bmng.jpg cities1000.json textures
 
+Textures du téléphone, compressées à l'avance (dossier `textures_mobiles/`, hors du dépôt). **À relancer
+avant chaque export Android**, sinon l'APK garde les anciennes :
+
+    godot --headless --path . -s outils/textures_mobiles.gd
+
 ## Tests
 
     godot --headless --path . -s tests/test_phase0.gd
     godot --headless --path . -s tests/test_combat.gd
     godot --headless --path . -s tests/test_campagne.gd
     godot --headless --path . -s tests/test_ressources.gd   # modèles et textures tous présents
+    godot --headless --path . -s tests/test_cadence.gd      # réglage automatique de la finesse
     # Une campagne entière jouée par le programme (10 à 20 minutes) :
     godot --headless --path . -s tests/partie_complete.gd -- veteran 2
     # Essais de l'interface réelle, avec captures (il faut un écran ou xvfb) :
@@ -104,6 +111,7 @@ Globe (`bmng.jpg` du paquet `basemap-data`, `cities1000.json` du paquet `geoname
     godot --path . -s tests/essai_combats.gd -- --photos=/chemin
     # Photos pour juger l'image : une mission, la base, les personnages.
     godot --path . -s tests/photo_combat.gd -- --type=crash --biome=village --tout --sortie=/chemin/nom
+    # (ajouter --especes pour voir un Arrivant de chaque sorte)
     godot --path . -s tests/photo_base.gd -- --sortie=/chemin/nom
     godot --path . -s tests/photo_modeles.gd -- --sortie=/chemin/nom
     godot --path . --fixed-fps 12 -s tests/photo_combat.gd -- --type=ville --effets --tout --sortie=/chemin/nom

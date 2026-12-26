@@ -141,7 +141,7 @@ def armure(homme, egide=False):
         g = dict(inset=0.009, vis=0.0, traits=[(V((0, 0, 0.0)), AR)])
         if sx > 0:
             g["peint2"] = [[(V((0.083, 0, 0)), V((1, 0, 0))), (V((0.111, 0, 0)), V((-1, 0, 0)))]]
-        s.plaque(plans, d0 + 0.016, e, P, 4, "poitrine", 190, 40, ilot=(0.097 * sx, ye + 0.06, 0), grave=g, bords=plans[:2])
+        s.plaque(plans, d0 + 0.021, e, P, 4, "poitrine", 190, 40, ilot=(0.097 * sx, ye + 0.06, 0), grave=g, bords=plans[:2])
         # Flancs : lames inclinées.
         for k in range(3):
             y = yt + 0.066 + k * 0.054
@@ -156,7 +156,7 @@ def armure(homme, egide=False):
              0.010, 0.006, MAT["joint"], 2, "poitrine", 200, 20, ilot=(0, ye + 0.08, -0.08))
     plans = [(V((0, ye + 0.022, 0)), V((0, 1, -0.10)).normalized()), (V((0, ye + (0.112 if egide else 0.096), 0)), V((0, -1, 0.10)).normalized()), (V((0.092, 0, 0)), V((-1, 0, 0))),
              (V((-0.092, 0, 0)), V((1, 0, 0)))]
-    s.plaque(plans, d0 + 0.016, e, P if egide else Q, 3, "poitrine", 240, 26, ilot=(0, ye + 0.08, -0.08), grave=dict(inset=0.010, vis=0.0, traits=[(V((0.036, 0, 0)), V((1, 0, 0))), (V((-0.036, 0, 0)), V((1, 0, 0)))]), bords=plans[:2])
+    s.plaque(plans, d0 + 0.006, e, P if egide else Q, 3, "poitrine", 240, 26, ilot=(0, ye + 0.08, -0.08), grave=dict(inset=0.010, vis=0.0, traits=[(V((0.036, 0, 0)), V((1, 0, 0))), (V((-0.036, 0, 0)), V((1, 0, 0)))]), bords=plans[:2])
 
     for c, sx in COTES:
         bras, coude, main = j["bras" + c], j["avant" + c], j["main" + c]
