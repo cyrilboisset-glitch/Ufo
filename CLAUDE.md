@@ -36,7 +36,8 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   La 0.7.1 avait, à tort, accusé les graphismes : ses précautions (matières simples en Équilibré, pas de
   MSAA, globe réduit) restent en place tant que la 0.7.2 n'est pas confirmée.
 - Le 2026-12-26, version 0.7.3 (« Revoi la mise en page pour que tout rentre sur smartphone ») : avant,
-  19 écrans sur 37 débordaient à 800×360 unités (en combat, les choix de tir sortaient de l'écran).
+  à 800×360 unités, 8 écrans sur 37 débordaient (base et combat : les choix de tir sortaient de l'écran)
+  et les grandes fenêtres passaient sous la caméra.
   Essayé sur ordinateur seulement ; à confirmer sur l'appareil.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
