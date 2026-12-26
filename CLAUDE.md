@@ -25,7 +25,10 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   triangles ; ville sur mobile 1,43 → 1,60 M ; forêt 2,6 → 2,7 M ; nid 14,8 → 9,7 M.
 - Le 2026-12-25, version 0.7 (« Améliore encore les graphismes des personnages et des Arrivant. Les
   dernières améliorations ne sont pas visibles sur smartphone. ») : rendu du téléphone plus net, Arrivants,
-  armures et civils refaits. MESURES_07
+  armures et civils refaits. Mesuré sur les
+  mêmes scènes, 0.6 puis 0.7 : ville en Moyen 8,3 → 9,5 M de triangles ; ville sur mobile 1,59 → 1,67 M ;
+  nid sur mobile 1,00 → 1,20 M. Textures chargées sur Android : 86 Mo en ville, 48 Mo dans le nid (calcul
+  d'après les fichiers, pas mesuré sur un appareil). En Équilibré, la 3D passe de 720 à 1080 lignes.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
