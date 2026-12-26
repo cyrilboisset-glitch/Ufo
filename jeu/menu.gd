@@ -70,9 +70,7 @@ func accueil() -> void:
 	marge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_racine.add_child(marge)
 	if not en_jeu:
-		UI.marges(marge, 16)
-		var ecran := get_viewport().get_visible_rect().size
-		marge.add_theme_constant_override("margin_left", marge.get_theme_constant("margin_left") + int(ecran.x * 0.05))
+		UI.marges(marge, 16, int(get_viewport().get_visible_rect().size.x * 0.05))
 	var page := UI.colonne(marge)
 	page.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if en_jeu else Control.SIZE_SHRINK_BEGIN
 	page.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -237,6 +235,8 @@ func _reglages() -> void:
 			_reglages(), tailles)
 		b.toggle_mode = true
 		b.set_pressed_no_signal(is_equal_approx(Options.taille_texte, Options.TAILLES[i]))
+	if UI.taille_possible(Options.taille_texte) < Options.taille_texte - 0.01:
+		c.add_child(UI.texte("Cet écran est petit : le texte est affiché à la plus grande taille qui tienne.", UI.DOUX, 0.85, true))
 	var aide := _case("Conseils pendant la première mission", Options.aide, c)
 	aide.toggled.connect(func(v: bool) -> void:
 		Options.aide = v

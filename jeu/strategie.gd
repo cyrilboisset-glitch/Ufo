@@ -35,7 +35,7 @@ var _temps: Array[Button] = []
 var _onglets := HFlowContainer.new()
 var _messages := UI.colonne()
 var _indication := UI.texte("", UI.AMBRE)
-var _barre_base := UI.ligne()
+var _barre_base := UI.flux() # à la ligne quand les bases sont nombreuses
 var _fenetre: Control
 var _rafraichir := Callable()
 var _file: Array = [] # événements à présenter
@@ -78,7 +78,7 @@ func _creer_interface() -> void:
 	var haut := PanelContainer.new()
 	page.add_child(haut)
 	var h := UI.ligne(haut)
-	h.add_theme_constant_override("separation", 14)
+	h.add_theme_constant_override("separation", 8 if UI.petit(self) else 14)
 	h.add_child(UI.image("globe", UI.CYAN, 20))
 	h.add_child(_date)
 	h.add_child(VSeparator.new())
@@ -103,7 +103,8 @@ func _creer_interface() -> void:
 	_indication.add_theme_color_override("font_outline_color", Color.BLACK)
 	_indication.add_theme_constant_override("outline_size", 5)
 	page.add_child(_indication)
-	_barre_base.alignment = BoxContainer.ALIGNMENT_CENTER
+	_barre_base.alignment = FlowContainer.ALIGNMENT_CENTER
+	_barre_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(_barre_base)
 	_onglets.alignment = FlowContainer.ALIGNMENT_CENTER
 	_onglets.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -214,12 +215,15 @@ func _maj_barre_base() -> void:
 	UI.vider(_barre_base)
 	if not _en_base:
 		return
+	var petit := UI.petit(self)
 	for b: Dictionary in campagne.s["bases"]:
-		var bouton := UI.bouton(b["nom"], _montrer_base.bind(b["id"]), _barre_base)
+		var nom: String = b["nom"].trim_prefix("Vigie ") if petit else b["nom"]
+		var bouton := UI.bouton(nom, _montrer_base.bind(b["id"]), _barre_base)
 		bouton.disabled = b["id"] == _base_id
 	UI.bouton("+ Base", _commencer_placement, _barre_base,
 		"Nouvelle base : %d k€" % int(Donnees.lire("economie")["cout_nouvelle_base"]))
-	UI.bouton("Personnel et appareils", _fenetre_personnel, _barre_base)
+	UI.bouton("Personnel" if petit else "Personnel et appareils", _fenetre_personnel, _barre_base,
+		"Personnel et appareils")
 
 
 func _commencer_placement() -> void:
@@ -514,7 +518,7 @@ func _fenetre_soldat(id: int, retour_mission: int) -> void:
 		c.add_child(grille)
 		for cle: String in carac:
 			grille.add_child(UI.texte(carac[cle]["nom"], UI.DOUX, 0.9))
-			grille.add_child(UI.barre(f["stats"][cle], carac[cle]["plafond"], UI.CYAN, 180))
+			grille.add_child(UI.barre(f["stats"][cle], carac[cle]["plafond"], UI.CYAN, 120 if UI.petit(self) else 180))
 			grille.add_child(UI.texte("%d" % f["stats"][cle], UI.TEXTE, 0.9))
 
 		var poids := Soldats.poids(f["arme"], f["armure"], f["objets"])
@@ -527,6 +531,9 @@ func _fenetre_soldat(id: int, retour_mission: int) -> void:
 			var liste := OptionButton.new()
 			liste.focus_mode = Control.FOCUS_NONE
 			liste.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			# Sur téléphone, la liste ouverte montre tout ; le bouton, lui, peut abréger.
+			liste.fit_to_longest_item = not UI.petit(self)
+			liste.clip_text = UI.petit(self)
 			var cles: Array = []
 			for cle: String in paire[1]:
 				var def: Dictionary = paire[1][cle]

@@ -109,6 +109,8 @@ avant chaque export Android**, sinon l'APK garde les anciennes :
     godot --path . -s tests/essai_jeu.gd -- --photos=/chemin
     godot --path . -s tests/essai_strategie.gd -- --photos=/chemin
     godot --path . -s tests/essai_combats.gd -- --photos=/chemin
+    # Tout rentre-t-il sur un téléphone ? (800x360 unités ; aussi 1972x888 et 2560x1600, --texte=1.4)
+    godot --path . --resolution 1600x720 -s tests/essai_mise_en_page.gd -- --tactile --encoche=40
     # Photos pour juger l'image : une mission, la base, les personnages.
     godot --path . -s tests/photo_combat.gd -- --type=crash --biome=village --tout --sortie=/chemin/nom
     # (ajouter --especes pour voir un Arrivant de chaque sorte)

@@ -37,7 +37,7 @@ var _tour := UI.titre("", UI.AMBRE, 1.35)
 var _lieu := UI.titre("", UI.TEXTE, 1.35)
 var _haut := UI.texte("", UI.DOUX, 0.95)
 var _messages := UI.colonne()
-var _ennemis := UI.colonne()
+var _ennemis := GridContainer.new() # deux colonnes sur petit écran
 var _fiche := PanelContainer.new()
 var _portrait := Portrait.new(0, 84)
 var _nom := UI.titre("", UI.TEXTE, 1.3)
@@ -47,6 +47,7 @@ var _pa_texte := UI.texte("", UI.TEXTE, 0.85)
 var _pv := UI.barre(1, 1, UI.VERT)
 var _pv_texte := UI.texte("", UI.TEXTE, 0.85)
 var _detail := UI.texte("", UI.DOUX, 0.85)
+var _fiche_ligne: HBoxContainer
 var _actions := HFlowContainer.new()
 var _confirmation := PanelContainer.new()
 var _confirmation_texte := UI.texte("", UI.TEXTE, 0.9, true)
@@ -113,7 +114,12 @@ func _creer_interface() -> void:
 	ligne_but.add_child(UI.image("tir", UI.CYAN, 16))
 	ligne_but.add_child(_haut)
 	_messages.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gauche.add_child(_messages)
+	_messages.add_theme_constant_override("separation", 2)
+	var sous_le_but := Control.new() # hauteur nulle : les messages ne poussent rien
+	sous_le_but.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gauche.add_child(sous_le_but)
+	_messages.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	sous_le_but.add_child(_messages)
 	var droite := UI.colonne(bandeau)
 	droite.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var outils := UI.ligne(droite)
@@ -125,6 +131,8 @@ func _creer_interface() -> void:
 	UI.bouton("", func() -> void: vue.angle += PI / 4, outils, "Tourner la vue", "droite")
 	UI.bouton("Menu", func() -> void: ouvrir_menu.call(), outils, "", "menu")
 	_ennemis.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_ennemis.add_theme_constant_override("h_separation", 4)
+	_ennemis.add_theme_constant_override("v_separation", 4)
 	_ennemis.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	droite.add_child(_ennemis)
 
@@ -157,7 +165,7 @@ func _creer_interface() -> void:
 	_fiche.size_flags_vertical = Control.SIZE_SHRINK_END
 	_fiche.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var f := UI.ligne(_fiche)
-	f.add_theme_constant_override("separation", 14)
+	_fiche_ligne = f
 	f.add_child(_portrait)
 	_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var infos := UI.colonne(f)
@@ -173,28 +181,68 @@ func _creer_interface() -> void:
 	var l_arme := UI.ligne(infos)
 	l_arme.add_child(UI.image("munitions", UI.DOUX, 15))
 	l_arme.add_child(_detail)
-	_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_actions.size_flags_vertical = Control.SIZE_SHRINK_END
+	# Les ordres en bas à droite ; sur petit écran, la confirmation prend leur place.
+	var ordres := UI.colonne(bas)
+	ordres.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ordres.size_flags_vertical = Control.SIZE_SHRINK_END
+	ordres.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_actions.alignment = FlowContainer.ALIGNMENT_END
 	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bas.add_child(_actions)
+	ordres.add_child(_actions)
+	_confirmation.visibility_changed.connect(_maj_ordres)
 
-	# Sur un petit écran, les messages passent en haut pour laisser voir le terrain.
+	# Téléphone : tout est resserré, pour tenir sur 360 unités de haut sans cacher le terrain.
 	var placer := func() -> void:
-		var petit := interface.get_viewport_rect().size.y < 520
+		var petit := UI.petit(interface)
 		_petit = petit
-		var cote := 56.0 if petit else 84.0
+		var cote := 48.0 if petit else 84.0
 		_portrait.custom_minimum_size = Vector2(cote, cote)
 		# Le but de la mission passe à la ligne plutôt que de pousser les boutons hors de l'écran.
 		_haut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if petit else TextServer.AUTOWRAP_OFF
 		_haut.custom_minimum_size.x = 250.0 if petit else 0.0
+		var taille := ThemeDB.get_default_theme().default_font_size
+		for paire: Array in [[_tour, 1.05, 1.35], [_lieu, 1.05, 1.35], [_haut, 0.85, 0.95],
+				[_nom, 1.1, 1.3], [_detail, 0.75, 0.85], [_pa_texte, 0.75, 0.85], [_pv_texte, 0.75, 0.85],
+				[_confirmation_texte, 0.85, 0.9], [_conseil_texte, 0.8, 0.9]]:
+			paire[0].add_theme_font_size_override("font_size", int(taille * (paire[1] if petit else paire[2])))
+		_grade.visible = not petit
+		_fiche_ligne.add_theme_constant_override("separation", 8 if petit else 14)
+		_fiche.remove_theme_stylebox_override("panel")
+		if petit:
+			var cadre_: StyleBox = _fiche.get_theme_stylebox("panel").duplicate()
+			cadre_.content_margin_left = 8
+			cadre_.content_margin_right = 8
+			cadre_.content_margin_top = 5
+			cadre_.content_margin_bottom = 5
+			_fiche.add_theme_stylebox_override("panel", cadre_)
+		_pa.custom_minimum_size.x = 70.0 if petit else 90.0
+		_pv.custom_minimum_size.x = 70.0 if petit else 90.0
+		_ennemis.columns = 2 if petit else 1
+		for f_: Control in [_actions, _confirmation_boutons]:
+			f_.add_theme_constant_override("h_separation", 4 if petit else 6)
+			f_.add_theme_constant_override("v_separation", 4 if petit else 6)
 		for b: Button in _boutons_etage:
 			b.text = "" if petit else "Étage"
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if petit else HORIZONTAL_ALIGNMENT_LEFT
+		_conseil_texte.custom_minimum_size.x = 500.0 if petit else 320.0
 		page.move_child(_conseil, 1 if petit else page.get_child_count() - 2)
-		page.move_child(_confirmation, 2 if petit else page.get_child_count() - 2)
+		var parent_: Control = ordres if petit else page
+		if _confirmation.get_parent() != parent_:
+			_confirmation.reparent(parent_, false)
+		if petit:
+			ordres.move_child(_confirmation, 0)
+		else:
+			page.move_child(_confirmation, page.get_child_count() - 2)
+		_confirmation.size_flags_horizontal = Control.SIZE_FILL if petit else Control.SIZE_SHRINK_CENTER
+		_confirmation_texte.custom_minimum_size.x = 300.0 if petit else 420.0
+		_maj_ordres()
 	placer.call()
 	get_viewport().size_changed.connect(placer)
+
+
+## Sur petit écran, les ordres et la confirmation ne s'empilent pas : l'un remplace l'autre.
+func _maj_ordres() -> void:
+	_actions.visible = not (_petit and _confirmation.visible)
 
 
 func _contour(l: Label) -> void:
@@ -203,10 +251,10 @@ func _contour(l: Label) -> void:
 
 
 func annoncer(texte: String) -> void:
-	var l := UI.texte(texte, UI.AMBRE, 0.9)
+	var l := UI.texte(texte, UI.AMBRE, 0.75 if _petit else 0.9, true)
 	_contour(l)
 	_messages.add_child(l)
-	while _messages.get_child_count() > 3:
+	while _messages.get_child_count() > (2 if _petit else 3):
 		var vieux := _messages.get_child(0)
 		_messages.remove_child(vieux)
 		vieux.queue_free()
@@ -248,19 +296,29 @@ func _maj() -> void:
 
 	UI.vider(_ennemis)
 	var n := 0
+	var montres := 4 if _petit else 5
 	for id: int in e["vus"]:
 		var a: Dictionary = combat.unite(id)
 		if not combat.present(a):
 			continue
 		n += 1
-		if n > 5:
-			_ennemis.add_child(UI.texte("+ %d autres" % (e["vus"].size() - 5), UI.ROUGE, 0.85))
+		if n > montres:
+			_ennemis.add_child(UI.texte("+ %d autres" % (e["vus"].size() - montres), UI.ROUGE, 0.75 if _petit else 0.85))
 			break
 		var b := UI.bouton("%s  %d" % [a["nom"], a["pv"]], _viser_ennemi.bind(id), _ennemis, "Voir cet Arrivant", "alien")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for couleur: String in ["font_color", "icon_normal_color"]:
 			b.add_theme_color_override(couleur, UI.ROUGE)
 		b.custom_minimum_size.y = 34
+		if _petit:
+			b.add_theme_font_size_override("font_size", int(12 * UI.echelle()))
+			b.add_theme_constant_override("h_separation", 3)
+			b.add_theme_constant_override("icon_max_width", int(15 * UI.echelle()))
+			for etat: String in ["normal", "hover", "pressed", "disabled"]:
+				var boite: StyleBox = b.get_theme_stylebox(etat).duplicate()
+				boite.content_margin_left = 6
+				boite.content_margin_right = 6
+				b.add_theme_stylebox_override(etat, boite)
 
 	var u := _soldat()
 	_fiche.visible = not u.is_empty()
@@ -274,7 +332,7 @@ func _maj() -> void:
 	_portrait.changer(u["visage"])
 	var fiche_grade: String = Donnees.lire("soldats")["grades"][u["grade"]]["nom"]
 	_grade.text = fiche_grade.to_upper()
-	_nom.text = u["nom"]
+	_nom.text = _nom_court(u["nom"])
 	_pa.max_value = u["pa_max"]
 	_pa.value = u["pa"]
 	_pa_texte.text = "%d/%d PA" % [u["pa"], u["pa_max"]]
@@ -282,8 +340,9 @@ func _maj() -> void:
 	_pv.value = u["pv"]
 	_pv_texte.text = "%d/%d PV%s" % [u["pv"], u["pv_max"], " · saigne" if u["saigne"] else ""]
 	var arme: Dictionary = combat.arme_de(u)
-	_detail.text = "%s %d/%d · moral %d%s" % [arme["nom"], u["munitions"], arme["chargeur"], u["moral"],
-		" · marqué" if u["marque"] > 0 else ""]
+	# Sur téléphone, l'image des munitions remplace le nom de l'arme.
+	_detail.text = "%s%d/%d · moral %d%s" % ["" if _petit else arme["nom"] + " ", u["munitions"], arme["chargeur"],
+		u["moral"], " · marqué" if u["marque"] > 0 else ""]
 
 	if _libre() and not u["tourelle"]:
 		_action("Se lever" if u["accroupi"] else "S'accroupir", 4, u["pa"] >= 4,
@@ -327,14 +386,17 @@ func _bouton_fin() -> void:
 func _action(nom: String, cout: int, possible: bool, action: Callable, icone: String, actif: bool = false) -> Button:
 	var b := UI.bouton(nom, action, _actions, "", icone)
 	b.disabled = not possible
-	b.add_theme_font_size_override("font_size", int(13 * Options.taille_texte))
+	b.add_theme_font_size_override("font_size", int(13 * UI.echelle()))
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.custom_minimum_size = Vector2(94, 66)
 	if _petit:
-		UI.compacter(b, Vector2(78, 54))
+		UI.compacter(b, Vector2(62, 50), 3)
+		b.add_theme_constant_override("icon_max_width", int(17 * UI.echelle()))
 		if cout > 0:
-			b.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT # le prix occupe le coin droit
+			# Une bande en haut pour le prix : l'icône reste au milieu et le bouton étroit.
+			for etat: String in ["normal", "hover", "pressed", "disabled"]:
+				b.get_theme_stylebox(etat).content_margin_top = 12.0 * UI.echelle()
 	if actif:
 		b.add_theme_stylebox_override("normal", b.get_theme_stylebox("pressed"))
 		b.add_theme_color_override("icon_normal_color", UI.AMBRE)
@@ -347,6 +409,14 @@ func _action(nom: String, cout: int, possible: bool, action: Callable, icone: St
 		prix.offset_top = 1
 		b.add_child(prix)
 	return b
+
+
+## « M. Vandenberghe » : un long nom ne doit pas élargir la fiche sur un téléphone.
+func _nom_court(nom: String) -> String:
+	var mots := nom.split(" ", false)
+	if not _petit or nom.length() <= 16 or mots.size() < 2:
+		return nom
+	return "%s. %s" % [mots[0].left(1), " ".join(mots.slice(1))]
 
 
 func _maj_portee() -> void:
@@ -516,7 +586,9 @@ func _apercu_tir(u: Dictionary, p: Vector3i) -> void:
 		var action := func() -> void:
 			_annuler()
 			_ordre(func() -> bool: return combat.tirer(_selection, p, mode))
-		boutons.append(["%s · %d %% · %d PA" % [nom, calcul["chance"], cout], action, possible])
+		# Sur téléphone, sur deux lignes : les trois tirs tiennent côte à côte.
+		var forme := "%s\n%d %% · %d PA" if _petit else "%s · %d %% · %d PA"
+		boutons.append([forme % [nom, calcul["chance"], cout], action, possible])
 		if possible and meilleur == "":
 			meilleur = mode
 			_defaut = action

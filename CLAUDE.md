@@ -35,6 +35,9 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
   La faute datait de la première version. Corrigée en 0.7.2 ; à confirmer sur l'appareil.
   La 0.7.1 avait, à tort, accusé les graphismes : ses précautions (matières simples en Équilibré, pas de
   MSAA, globe réduit) restent en place tant que la 0.7.2 n'est pas confirmée.
+- Le 2026-12-26, version 0.7.3 (« Revoi la mise en page pour que tout rentre sur smartphone ») : avant,
+  19 écrans sur 37 débordaient à 800×360 unités (en combat, les choix de tir sortaient de l'écran).
+  Essayé sur ordinateur seulement ; à confirmer sur l'appareil.
 - Mesures de la phase 0 sur le PC cible toujours attendues.
 
 ## Architecture
@@ -139,7 +142,11 @@ Une phase à la fois, puis attendre la validation. Parler en français simple.
 - Compatibilité (niveau Bas) : la lune y est réduite de moitié, car ce mode ajoute les lumières à
   ombres sans les compresser (`appliquer_qualite` dans `jeu/combat_vue.gd`).
 - Vue de la base : creusée dans un relief de roche calculé (`_creer_roche` dans `jeu/base_vue.gd`).
-- Écran de moins de 520 points de haut : boutons serrés, icône au-dessus (`UI.compacter`).
+- Écran de moins de 520 points de haut (`UI.petit`) : boutons serrés, icône au-dessus (`UI.compacter`),
+  carte du soldat réduite, ennemis sur deux colonnes, la confirmation remplace les boutons d'action.
+- Tout nouvel écran doit passer `tests/essai_mise_en_page.gd` à 800×360 (l'ajouter à son parcours).
+- Caméra du téléphone : `UI.zone_sure` retire la même chose à gauche et à droite, pour les deux sens.
+- Texte limité à hauteur/300 (« Grand » à 360 de haut, « Très grand » à partir de 420).
 - Jour et nuit : lune, lumière d'appoint, ambiance et exposition par biome dans `data/biomes.json`.
 - Globe : `outils/terre.py` (image satellite MIT, villes GeoNames CC BY). Les cartes de nuit de
   la NASA trouvées dans d'autres paquets sont écartées : origine non prouvée.

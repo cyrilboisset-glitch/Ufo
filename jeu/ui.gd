@@ -131,9 +131,22 @@ static func charger_symboles() -> void:
 	ThemeDB.get_default_theme().default_font = texte_
 
 
+## Sur un écran bas, un texte trop grand ferait sortir les boutons : la taille choisie est limitée
+## par la hauteur. « Grand » tient partout, « Très grand » à partir de 420 unités de haut.
+static func taille_possible(voulue: float) -> float:
+	var boucle := Engine.get_main_loop() as SceneTree
+	return minf(voulue, boucle.root.get_visible_rect().size.y / 300.0) if boucle else voulue
+
+
+## Taille du texte en cours.
+static func echelle() -> float:
+	return _echelle
+
+
 ## Le thème devient celui par défaut : il vaut ainsi aussi sous les calques (CanvasLayer),
 ## où un thème posé sur la fenêtre ne descend pas.
-static func appliquer_theme(echelle: float) -> void:
+static func appliquer_theme(voulue: float) -> void:
+	var echelle := taille_possible(voulue)
 	var defaut := ThemeDB.get_default_theme()
 	defaut.merge_with(theme(echelle))
 	defaut.default_font_size = int(16 * echelle)
@@ -192,15 +205,15 @@ static func bouton(contenu: String, action: Callable, parent: Node = null, infob
 
 
 ## Petit écran : icône au-dessus, texte réduit dessous, marges serrées.
-static func compacter(b: Button, taille: Vector2) -> void:
+static func compacter(b: Button, taille: Vector2, marge: int = 6) -> void:
 	b.add_theme_font_size_override("font_size", int(11 * _echelle))
 	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.custom_minimum_size = taille
 	for etat: String in ["normal", "hover", "pressed", "disabled"]:
 		var boite: StyleBox = b.get_theme_stylebox(etat).duplicate()
-		boite.content_margin_left = 6
-		boite.content_margin_right = 6
+		boite.content_margin_left = marge
+		boite.content_margin_right = marge
 		boite.content_margin_top = 5
 		boite.content_margin_bottom = 3
 		b.add_theme_stylebox_override(etat, boite)
@@ -250,9 +263,15 @@ static func image(icone: String, couleur: Color = CYAN, taille: float = 18.0) ->
 	return i
 
 
-## Marges d'écran, en tenant compte des encoches des téléphones.
-static func marges(conteneur: MarginContainer, base: int = 8) -> void:
-	var cotes := {"left": base, "top": base, "right": base, "bottom": base}
+## Encoche imposée par les essais (gauche, haut, droite, bas).
+static var encoche_essai := Vector4i.ZERO
+
+
+## Ce qu'il faut laisser libre autour de l'écran (caméra, coins arrondis), en unités d'interface :
+## gauche, haut, droite, bas. Le même retrait des deux côtés : le téléphone peut être tourné dans
+## un sens ou dans l'autre sans que la taille de la fenêtre change.
+static func zone_sure() -> Vector4i:
+	var z := encoche_essai
 	if OS.has_feature("mobile"):
 		var ecran := DisplayServer.window_get_size()
 		var sur := DisplayServer.get_display_safe_area()
@@ -260,12 +279,24 @@ static func marges(conteneur: MarginContainer, base: int = 8) -> void:
 		var boucle := Engine.get_main_loop() as SceneTree
 		if boucle:
 			facteur = maxf(1.0, boucle.root.content_scale_factor)
-		cotes["left"] += int(maxi(0, sur.position.x) / facteur)
-		cotes["top"] += int(maxi(0, sur.position.y) / facteur)
-		cotes["right"] += int(maxi(0, ecran.x - sur.end.x) / facteur)
-		cotes["bottom"] += int(maxi(0, ecran.y - sur.end.y) / facteur)
-	for cote: String in cotes:
-		conteneur.add_theme_constant_override("margin_" + cote, cotes[cote])
+		z = Vector4i(int(maxi(0, sur.position.x) / facteur), int(maxi(0, sur.position.y) / facteur),
+			int(maxi(0, ecran.x - sur.end.x) / facteur), int(maxi(0, ecran.y - sur.end.y) / facteur))
+	var cote := maxi(z.x, z.z)
+	return Vector4i(cote, z.y, cote, z.w)
+
+
+## Téléphone tenu en largeur : moins de 520 unités de haut.
+static func petit(noeud: Node) -> bool:
+	return noeud.get_viewport().get_visible_rect().size.y < 520
+
+
+## Marges d'écran, en tenant compte des encoches des téléphones.
+static func marges(conteneur: MarginContainer, base: int = 8, gauche_en_plus: int = 0) -> void:
+	var z := zone_sure()
+	conteneur.add_theme_constant_override("margin_left", base + z.x + gauche_en_plus)
+	conteneur.add_theme_constant_override("margin_top", base + z.y)
+	conteneur.add_theme_constant_override("margin_right", base + z.z)
+	conteneur.add_theme_constant_override("margin_bottom", base + z.w)
 
 
 static func vider(noeud: Node) -> void:
@@ -279,11 +310,15 @@ static func vider(noeud: Node) -> void:
 static func fenetre(titre_: String, fermer: Callable, largeur: float = 640.0, hauteur: float = 520.0,
 		cote: Control = null) -> Array:
 	var fond := ColorRect.new()
+	fond.set_meta("fenetre", true)
 	fond.color = Color(0.0, 0.01, 0.02, 0.55)
 	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bords := MarginContainer.new()
+	bords.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marges(bords, 0)
+	fond.add_child(bords)
 	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fond.add_child(centre)
+	bords.add_child(centre)
 	var panneau := PanelContainer.new()
 	centre.add_child(panneau)
 	var cadre := colonne(panneau)
@@ -310,7 +345,9 @@ static func fenetre(titre_: String, fermer: Callable, largeur: float = 640.0, ha
 	var contenu := colonne(defilement)
 	contenu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var ajuster := func() -> void:
-		var libre := fond.get_viewport_rect().size
+		var z := zone_sure()
+		marges(bords, 0)
+		var libre := fond.get_viewport_rect().size - Vector2(z.x + z.z, z.y + z.w)
 		var l := minf(largeur, libre.x - 24)
 		var h := minf(hauteur, libre.y - 70) - 24
 		# Les petites fenêtres (messages) prennent juste la hauteur de leur contenu.
