@@ -1,0 +1,23 @@
+name: Installer Godot
+description: Télécharge Godot 4.8 (et les modèles d'export au besoin), vérifiés par leur somme de contrôle.
+inputs:
+  modeles:
+    description: "Modèles d'export à garder, séparés par des espaces. Vide : aucun."
+    default: ""
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/godot
+          ~/.local/share/godot/export_templates
+        key: godot-4.8-stable-${{ inputs.modeles }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        MODELES: ${{ inputs.modeles }}
+      run: bash outils/ci/installer_godot.sh
+    - shell: bash
+      run: echo "$HOME/godot" >> "$GITHUB_PATH"

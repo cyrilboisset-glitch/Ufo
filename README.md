@@ -117,6 +117,20 @@ avant chaque export Android**, sinon l'APK garde les anciennes :
     godot --path . --fixed-fps 12 -s tests/photo_combat.gd -- --type=ville --effets --tout --sortie=/chemin/nom
     godot --path . -s tests/photo_ecrans.gd -- --sortie=/chemin --ecrans=titre,globe,fiche
 
+## Tests et versions automatiques
+
+À chaque modification de la branche principale et à chaque pull request, GitHub lance les tests rapides,
+puis construit les versions web, Windows et Android (`.github/workflows/vigie.yml`). Elles se téléchargent
+14 jours en bas de la page du build, dans l'onglet « Actions ». Rien n'est publié.
+
+La campagne complète et les essais de l'interface se lancent à la main : « Actions », « VIGIE »,
+« Run workflow », puis cocher la case.
+
+L'APK d'une pull request est signé avec une clé temporaire : il ne met pas à jour un jeu déjà installé.
+Sur la branche principale, il prend la vraie clé si ces secrets existent (« Settings », « Secrets and
+variables », « Actions ») : `ANDROID_KEYSTORE_BASE64` (le fichier de clé en base64),
+`ANDROID_KEYSTORE_USER` (l'alias) et `ANDROID_KEYSTORE_PASSWORD`.
+
 ## Mesurer les performances du PC
 
 Double-clique sur `LANCER_DIAGNOSTIC.bat` (il télécharge Godot, environ 70 Mo), attends

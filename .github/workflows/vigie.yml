@@ -1,0 +1,156 @@
+name: VIGIE
+
+# Teste le jeu, puis construit les versions web, Windows et Android. Ne publie rien.
+on:
+  push:
+    branches: [claude/amazing-pasteur-lbs40d] # branche principale du dépôt
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      essais_longs:
+        description: Lancer aussi la campagne complète et les essais de l'interface
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vigie-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: Tests rapides
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/installer-godot
+      - run: bash outils/ci/tests.sh
+
+  web:
+    name: Version web
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/installer-godot
+        with:
+          modeles: web_nothreads_release.zip
+      - name: Construire
+        run: |
+          mkdir -p build/web
+          godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.pck && test -s build/web/index.wasm
+      - name: Installer le navigateur d'essai
+        run: |
+          npm install --prefix "$RUNNER_TEMP/essai" --no-save playwright@1.63.0
+          "$RUNNER_TEMP/essai/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Ouvrir le jeu dans le navigateur
+        run: NODE_PATH="$RUNNER_TEMP/essai/node_modules" node outils/ci/essai_web.js build/web build/essai_web.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VIGIE_web
+          path: build/web
+          retention-days: 14
+          if-no-files-found: error
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: capture_web
+          path: build/essai_web.png
+          retention-days: 14
+          if-no-files-found: ignore
+
+  windows:
+    name: Version Windows
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/installer-godot
+        with:
+          modeles: windows_release_x86_64.exe
+      - name: Construire
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release Windows build/windows/VIGIE.exe
+          test -s build/windows/VIGIE.exe
+          cp outils/windows/LANCER_JEU_BAS.bat CREDITS.md polices/LICENCE_*.txt build/windows/
+      # GitHub fait lui-même le zip au téléchargement.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VIGIE_Windows
+          path: build/windows
+          retention-days: 14
+          if-no-files-found: error
+
+  android:
+    name: Version Android
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/installer-godot
+        with:
+          modeles: android_release.apk
+      - name: Compléter les outils Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" platform-tools "build-tools;36.1.0" "platforms;android-36" > /dev/null || test -x "$ANDROID_HOME/build-tools/36.1.0/apksigner"
+      # La vraie clé ne sert que sur la branche principale. Ailleurs, ces variables sont vides
+      # et le script crée une clé temporaire.
+      - name: Construire et signer
+        env:
+          CLE_BASE64: ${{ github.ref_name == github.event.repository.default_branch && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          CLE_ALIAS: ${{ github.ref_name == github.event.repository.default_branch && secrets.ANDROID_KEYSTORE_USER || '' }}
+          CLE_MOT_DE_PASSE: ${{ github.ref_name == github.event.repository.default_branch && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          bash outils/ci/exporter_android.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VIGIE_Android
+          path: build/vigie.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  essais_longs:
+    name: Essai long (${{ matrix.essai }})
+    if: inputs.essais_longs
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [campagne, jeu, strategie, combats]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/installer-godot
+      - name: Campagne complète
+        if: matrix.essai == 'campagne'
+        run: godot --headless --path . -s tests/partie_complete.gd -- veteran 2
+      - name: Essai de l'interface
+        if: matrix.essai != 'campagne'
+        env:
+          ESSAI: ${{ matrix.essai }}
+          MESA_SHADER_CACHE_DISABLE: "true"
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb mesa-vulkan-drivers
+          mkdir -p "$RUNNER_TEMP/photos"
+          xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . -s "tests/essai_$ESSAI.gd" -- "--photos=$RUNNER_TEMP/photos"
+      - if: ${{ !cancelled() && matrix.essai != 'campagne' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: photos_${{ matrix.essai }}
+          path: ${{ runner.temp }}/photos
+          retention-days: 14
+          if-no-files-found: ignore
